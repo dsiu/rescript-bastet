@@ -36,7 +36,7 @@ module Test: Test.TEST
 
   let check = (check, ~name="", expected, actual) => {
     ignore(check)
-    RescriptMocha.Assert.deepEqual(~message=name, expected, actual)
+    RescriptMocha.Assert.deepStrictEqual(~message=name, actual, expected)
   }
 
   let test: (string, unit => unit) => test = (name, fn) => () => {

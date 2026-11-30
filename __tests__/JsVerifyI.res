@@ -11,23 +11,20 @@ module Quickcheck: Test.QUICKCHECK
 
   let default_name = ""
 
-  let property = (~count=?, ~name=default_name, arbitrary, a) => {
-    ignore(count)
-    () => BsJsverify.Verify.Property.property1(name, arbitrary, a)
-  }
+  module P = BsJsverify.Verify.Property
 
-  let property2 = (~count=?, ~name=default_name, arbitrary, a, b) => {
-    ignore(count)
-    () => BsJsverify.Verify.Property.property2(name, arbitrary, a, b)
-  }
+  let check = (name, count, prop) =>
+    MochaI.Test.test(name, () => P.assert'(~prop, ~options=P.options(~tests=?count, ~quiet=true, ()), ()))
 
-  let property3 = (~count=?, ~name=default_name, arbitrary, a, b, c) => {
-    ignore(count)
-    () => BsJsverify.Verify.Property.property3(name, arbitrary, a, b, c)
-  }
+  let property = (~count=?, ~name=default_name, arbitrary, a) =>
+    check(name, count, P.forall1'(arbitrary, a))
 
-  let property4 = (~count=?, ~name=default_name, arbitrary, a, b, c, d) => {
-    ignore(count)
-    () => BsJsverify.Verify.Property.property4(name, arbitrary, a, b, c, d)
-  }
+  let property2 = (~count=?, ~name=default_name, arbitrary, a, b) =>
+    check(name, count, P.forall2'(arbitrary, a, b))
+
+  let property3 = (~count=?, ~name=default_name, arbitrary, a, b, c) =>
+    check(name, count, P.forall3'(arbitrary, a, b, c))
+
+  let property4 = (~count=?, ~name=default_name, arbitrary, a, b, c, d) =>
+    check(name, count, P.forall4'(arbitrary, a, b, c, d))
 }
