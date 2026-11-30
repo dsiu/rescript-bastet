@@ -320,6 +320,7 @@ describe("Result", () => {
       V.associativity(\"<."(pure, Stdlib_Int.toString(_)), \"<."(pure, \"++"("!", ...)), ...),
     )
     property1("should satisfy identity", arb_nat, V.identity(\"<."(pure, Stdlib_Int.toString(_)), ...))
+    property1("should satisfy right identity", arb_result(arb_nat, arb_string), V.right_identity)
   })
   describe("Alt", () => {
     module V = Verify.Alt(Functors.ResultF.String.Alt)

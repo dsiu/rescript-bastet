@@ -75,6 +75,7 @@ describe("Tuple", () => {
       V.associativity(\"<."(pure, Stdlib_Int.toString(_)), \"<."(pure, \"++"("!", ...)), ...),
     )
     property1("should satisfy identity", arb_nat, V.identity(\"<."(pure, Stdlib_Int.toString(_)), ...))
+    property1("should satisfy right identity", arb_tuple((arb_string, arb_nat)), V.right_identity)
   })
   describe("Foldable", () => {
     open TupleF.String.Foldable

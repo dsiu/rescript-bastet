@@ -448,6 +448,11 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
             Q.arbitrary_int,
             V.identity(\"<."(M.pure, Int.toString(_)), ...),
           ),
+          Q.property(
+            ~name="should satisfy right identity",
+            AA.make(Q.arbitrary_int),
+            V.right_identity,
+          ),
         },
       )
   }

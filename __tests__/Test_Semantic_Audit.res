@@ -134,6 +134,38 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Monad right identity", () => {
+    it("should reject flat_map that drops the input tail", () => {
+      module DropTail = {
+        include Array.Monad
+        let flat_map = (xs, f) =>
+          switch Stdlib_Array.get(xs, 0) {
+          | Some(x) => f(x)
+          | None => []
+          }
+      }
+      module Bad = Verify.Monad(DropTail)
+      module Good = Verify.Monad(Array.Monad)
+      to_be((false, true), expect((
+        Bad.right_identity([1, 2]),
+        Good.right_identity([1, 2]),
+      )), ...)
+    })
+
+    it("should reject flat_map that discards an existing writer log", () => {
+      module DropLog = {
+        include TupleIntMonad
+        let flat_map = ((_, x), f) => f(x)
+      }
+      module Bad = Verify.Monad(DropLog)
+      module Good = Verify.Monad(TupleIntMonad)
+      to_be((false, true), expect((
+        Bad.right_identity((7, 3)),
+        Good.right_identity((7, 3)),
+      )), ...)
+    })
+  })
+
   describe("Array", () => {
     it("should zip_with to the shorter input", () =>
       to_be([11, 22], expect(Array.zip_with((a, b) => a + b, [1, 2, 3], [10, 20])), ...)
