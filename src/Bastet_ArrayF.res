@@ -200,12 +200,20 @@ module type ARRAY = {
 }
 
 module Make = (A: IMPL): ARRAY => {
+  let get_checked = (xs, i) => {
+    if i < 0 || i >= Array.length(xs) {
+      throw(Invalid_argument("index out of bounds"))
+    } else {
+      Array.getUnsafe(xs, i)
+    }
+  }
+
   let zip_with: (('a, 'b) => 'c, array<'a>, array<'b>) => array<'c> = (f, xs, ys) => {
     let l = A.length(xs) < A.length(ys) ? A.length(xs) : A.length(ys)
     and index = ref(0)
     and result = ref(None)
     for i in 0 to l - 1 {
-      let value = f(Array.getUnsafe(xs, i), Array.getUnsafe(ys, i))
+      let value = f(get_checked(xs, i), get_checked(ys, i))
       switch result.contents {
       | Some(arr) => arr[index.contents] = value
       | None => result := Some(A.make(l, value))

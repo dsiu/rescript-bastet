@@ -1,6 +1,10 @@
-open Bastet
+module Stdlib_Array = Array
+
+open! Bastet
 
 open RescriptMocha.Mocha
+open BsChai.Expect.Expect
+open BsChai.Expect.Combos.End
 open BsJsverify.Verify.Arbitrary
 
 /* Bisect.Runtime.write_coverage_data_on_exit () */
@@ -36,3 +40,67 @@ module TestArray = Test.Array(
 )
 
 describe("Array", () => MochaI.run(TestArray.suites))
+
+describe("Array.zip_with checked reads", () => {
+  it("raises before another callback when the left input shrinks", () => {
+    let xs = [1, 2]
+    let calls = []
+    let outcome = try {
+      Array.zip_with((a, b) => {
+        calls->Stdlib_Array.push((a, b))
+        xs->Stdlib_Array.pop->ignore
+        a + b
+      }, xs, [10, 20])->ignore
+      None
+    } catch {
+    | Invalid_argument(message) => Some(message)
+    }
+    to_be((Some("index out of bounds"), [(1, 10)]), expect((outcome, calls)), ...)
+  })
+
+  it("raises before another callback when the right input shrinks", () => {
+    let ys = [10, 20]
+    let calls = []
+    let outcome = try {
+      Array.zip_with((a, b) => {
+        calls->Stdlib_Array.push((a, b))
+        ys->Stdlib_Array.pop->ignore
+        a + b
+      }, [1, 2], ys)->ignore
+      None
+    } catch {
+    | Invalid_argument(message) => Some(message)
+    }
+    to_be((Some("index out of bounds"), [(1, 10)]), expect((outcome, calls)), ...)
+  })
+
+  it("uses the shorter input and skips callbacks for empty inputs", () => {
+    let calls = ref(0)
+    let add = (a, b) => {
+      calls := calls.contents + 1
+      a + b
+    }
+    let left = Array.zip_with(add, [1], [10, 20])
+    let right = Array.zip_with(add, [1, 2], [10])
+    let empty_left = Array.zip_with(add, [], [10])
+    let empty_right = Array.zip_with(add, [1], [])
+    to_be(([11], [11], [], [], 2), expect((left, right, empty_left, empty_right, calls.contents)), ...)
+  })
+
+  it("keeps the initial zip length when callbacks append", () => {
+    let xs = [1, 2]
+    let ys = [10, 20]
+    let result = Array.zip_with((a, b) => {
+      xs->Stdlib_Array.push(3)
+      ys->Stdlib_Array.push(30)
+      a + b
+    }, xs, ys)
+    to_be(([11, 22], 4, 4), expect((result, Stdlib_Array.length(xs), Stdlib_Array.length(ys))), ...)
+  })
+
+  it("passes sparse in-bounds elements to the callback", () => {
+    let xs: array<option<int>> = %raw(`[1, , 3]`)
+    let result = Array.zip_with((a, b) => (a, b), xs, [10, 20, 30])
+    to_be([(Some(1), 10), (None, 20), (Some(3), 30)], expect(result), ...)
+  })
+})
