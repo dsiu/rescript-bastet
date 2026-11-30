@@ -45,6 +45,19 @@ intermediate and final sum in both groupings is representable. A representable
 final sum alone does not guarantee associativity if one grouping overflows
 earlier.
 
+### `ppx_let` in ReScript v12
+
+`Bastet.PPX_Let.Make` exposes `Let_syntax.bind`, `map`, and `both` for direct
+calls. This does not imply preprocessor compatibility. In a standalone
+consumer, ReScript 12.3.1 emits a binary AST that Jane Street `ppx_let` v0.17.0
+rejects (`Caml1999M022`). That driver also generates a labeled `~f` argument
+for `bind`, while Bastet's `bind` takes its callback positionally.
+
+To reproduce both failures and run the direct-call control, install the
+repository's JavaScript dependencies and pass the v0.17.0 driver to
+`bash __tests__/probe-ppx-let.sh /absolute/path/to/ppx_let/ppx.exe`.
+The probe builds a temporary consumer against the committed Bastet source.
+
 ## Installation
 
 ### Bucklescript/ReasonML
