@@ -11,10 +11,6 @@ A ReasonML/OCaml library for category theory and abstract algebra.
 
 See [documentation][1]
 
-In the ReScript v12 port, `Bastet.Array.Functor.map` follows ReScript's `Array.map`.
-For sparse JavaScript arrays, it skips holes and preserves them in the result,
-like the original `JsArray.map`. The original core `Array.map` visited those slots.
-
 `Bastet.Dict.merge(left, right)` returns a fresh dictionary of own enumerable
 string keys, with `left` winning on duplicate keys. Like map and folds, it
 ignores inherited properties and symbol keys.
@@ -23,6 +19,22 @@ ignores inherited properties and symbol keys.
 branching applicative, such as `Bastet.List.Applicative`. Unlike upstream Bastet,
 the v12 port does not overwrite earlier results when later branches run.
 `Bastet.Dict.insert` still mutates its input.
+
+### Migrate `JsArray` and `JsFloat` to ReScript v12
+
+| Before | ReScript v12 |
+| --- | --- |
+| `Bastet.JsArray` or `Bastet.JsArray.A` | `Bastet.Array` |
+| `Bastet.JsFloat` | `Bastet.Float` |
+
+Use `Bastet.Array` directly. There is no public `Bastet.Array.A`. For sparse
+JavaScript arrays, `Bastet.Array.Functor.map` skips holes and preserves them in
+the result, like the original `JsArray.map`. The original core `Array.map`
+visited those slots.
+
+`Bastet.Float.Show.show(1.0)` returns `"1"`, like the original `JsFloat.Show`.
+The original core `Float.Show` returned `"1."`. Update any snapshots or string
+comparisons that relied on the original core formatting.
 
 ## Installation
 
