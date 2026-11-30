@@ -143,6 +143,41 @@ describe("Dict", () => {
   )
   describe("Traversable", () => {
     module T = Dict.Traversable(Option.Applicative)
+    module List_Traversable = Dict.Traversable(List.Applicative)
+
+    it("should preserve independent List choices for each key", () => {
+      let input = dict{"a": 1, "b": 2}
+      let choices = value => list{value, value + 10}
+      let results = List_Traversable.traverse(choices, input)
+      let first_as_option = xs =>
+        switch xs {
+        | list{first, ..._} => Some(first)
+        | list{} => None
+        }
+      let first_choices = T.traverse(value => first_as_option(choices(value)), input)
+      let combinations = results->Stdlib_List.map(Stdlib_Dict.toArray)
+      let independent =
+        switch results {
+        | list{first, ...rest} =>
+          Stdlib_Dict.set(first, "a", 99)
+          rest->Stdlib_List.map(Stdlib_Dict.toArray)
+        | list{} => list{}
+        }
+      let remaining = list{
+        [("a", 1), ("b", 12)],
+        [("a", 11), ("b", 2)],
+        [("a", 11), ("b", 12)],
+      }
+      to_be(
+        (list{[("a", 1), ("b", 2)], ...remaining}, Some([("a", 1), ("b", 2)]), remaining),
+        expect((
+          combinations,
+          Option.Functor.map(Stdlib_Dict.toArray, first_choices),
+          independent,
+        )),
+        ...
+      )
+    })
     it(
       "should sequence the dict",
       () => {

@@ -117,16 +117,14 @@ module Traversable: TRAVERSABLE_F = (A: APPLICATIVE) => {
 
   let traverse_with_index = (f, a) => {
     open I
-    fold_left_keys(
-      (acc, k, v) => {
-        let insert_flipped = dict => Function.flip((v, dict) => insert(k, v, dict), dict, _)
-        \"<*>"(
-          \"<$>"(insert_flipped, acc),
-          f(k, v),
-        )
-      },
-      A.pure(Dict.make()),
+    let branches = fold_left_keys(
+      (acc, k, v) => \"<*>"(\"<$>"(entries => value => list{(k, value), ...entries}, acc), f(k, v)),
+      A.pure(list{}),
       a,
+    )
+    A.map(
+      entries => List.reduceReverse(entries, Dict.make(), (dict, (k, v)) => insert(k, v, dict)),
+      branches,
     )
   }
 

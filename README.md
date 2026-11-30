@@ -19,6 +19,11 @@ like the original `JsArray.map`. The original core `Array.map` visited those slo
 It returns a fresh dictionary of own enumerable entries, with `left` winning on
 duplicate keys. Inherited enumerable properties are not copied.
 
+`Bastet.Dict.Traversable` returns a fresh dictionary for each result of a
+branching applicative, such as `Bastet.List.Applicative`. Unlike upstream Bastet,
+the v12 port does not overwrite earlier results when later branches run.
+`Bastet.Dict.insert` still mutates its input.
+
 ## Installation
 
 ### Bucklescript/ReasonML
