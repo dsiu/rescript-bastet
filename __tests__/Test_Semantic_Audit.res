@@ -245,6 +245,21 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Bounded Lattice", () => {
+    it("should use instance equality for noncanonical lattice elements", () => {
+      module CanonicalBool = {
+        type t = int
+        let bottom = 0
+        let top = 1
+        let join = (a, b) => a != 0 || b != 0 ? 1 : 0
+        let meet = (a, b) => a != 0 && b != 0 ? 1 : 0
+        let eq = (a, b) => (a != 0) == (b != 0)
+      }
+      module V = Verify.Compare.Bounded_Lattice(CanonicalBool, CanonicalBool)
+      to_be(true, expect(V.absorption(2, 0)), ...)
+    })
+  })
+
   describe("Verify Alternative", () => {
     it("should reject an empty function context that returns the argument's error", () => {
       module Alt = Result.Alt(StringType)

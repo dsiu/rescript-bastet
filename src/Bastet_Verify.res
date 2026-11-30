@@ -355,7 +355,7 @@ module Compare = {
 
   module Bounded_Lattice = (L: BOUNDED_LATTICE, E: EQ with type t = L.t) => {
     let absorption: (L.t, L.t) => bool = (a, b) =>
-      L.meet(a, L.join(a, b)) == a && E.eq(L.join(a, L.meet(a, b)), a)
+      E.eq(L.meet(a, L.join(a, b)), a) && E.eq(L.join(a, L.meet(a, b)), a)
   }
 
   module Distributive_Lattice = (L: DISTRIBUTIVE_LATTICE, E: EQ with type t = L.t) => {
