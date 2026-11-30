@@ -7,13 +7,17 @@ describe("Standalone Dict helpers", () => {
     let left: dict<int> = %raw(`Object.assign(Object.create({inherited: 4}), {shared: 1, left: 2})`)
     let right = dict{"shared": 9, "right": 3}
     let merged = Bastet.Dict.merge(left, right)
+    let another = Bastet.Dict.merge(dict{"other": 5}, dict{})
 
     let expected = (
       [("shared", 1), ("right", 3), ("left", 2)],
+      [("other", 5)],
       [("shared", 1), ("left", 2)],
       [("shared", 9), ("right", 3)],
     )
-    to_be(expected, expect((Dict.toArray(merged), Dict.toArray(left), Dict.toArray(right))), ...)
+    to_be(expected, expect((
+      Dict.toArray(merged), Dict.toArray(another), Dict.toArray(left), Dict.toArray(right),
+    )), ...)
   })
 
   it("ignores enumerable symbol keys in merge and Alt", () => {

@@ -86,6 +86,25 @@ describe("Dict", () => {
         Stdlib_Dict.keysToArray(output), Stdlib_Dict.toArray(output), trace,
       )), ...)
     })
+    it("should run both functions and retain the first result at each key", () => {
+      let trace = []
+      let functions = Stdlib_Dict.fromArray([
+        ("first", value => {
+          Stdlib_Array.push(trace, ("first", value))
+          value + 1
+        }),
+        ("second", value => {
+          Stdlib_Array.push(trace, ("second", value))
+          value * 10
+        }),
+      ])
+      let output = Dict.Apply.apply(functions, dict{"a": 2, "b": 3})
+      to_be(
+        ([("a", 3), ("b", 4)], [("first", 2), ("first", 3), ("second", 2), ("second", 3)]),
+        expect((Stdlib_Dict.toArray(output), trace)),
+        ...
+      )
+    })
     module V = Verify.Apply(Dict.Apply)
     property1(
       "should satisfy associative composition",
@@ -181,17 +200,18 @@ describe("Dict", () => {
     it(
       "should sequence the dict",
       () => {
+        let input = dict{"a": Some(123), "b": Some(456), "c": Some(789)}
+        let success = switch T.sequence(input) {
+        | Some(output) =>
+          let entries = Stdlib_Dict.toArray(output)
+          Stdlib_Dict.set(output, "a", 0)
+          Some(entries)
+        | None => None
+        }
+        let failure = T.sequence(dict{"a": Some(123), "b": None, "c": Some(789)})
         to_be(
-          Some(Dict.unsafe_from_object({"a": 123, "b": 456, "c": 789})),
-          expect(
-            T.sequence(Dict.unsafe_from_object({"a": Some(123), "b": Some(456), "c": Some(789)})),
-          ),
-          ...
-        )
-
-        to_be(
-          None,
-          expect(T.sequence(Dict.unsafe_from_object({"a": Some(123), "b": None, "c": Some(789)}))),
+          (Some([("a", 123), ("b", 456), ("c", 789)]), Some(Some(123)), None),
+          expect((success, Stdlib_Dict.get(input, "a"), failure)),
           ...
         )
       },
