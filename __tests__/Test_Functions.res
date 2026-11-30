@@ -18,6 +18,10 @@ describe("Functions", () =>
               (scan_left, scan_right)
             }
 
+            it("returns empty arrays for empty inputs", () =>
+              to_be(([], []), expect((scan_left(\"+", 10, []), scan_right(\"+", 10, []))), ...)
+            )
+
             describe(
               "scan_left",
               () =>
@@ -53,6 +57,14 @@ describe("Functions", () =>
               open ListF.Int.Functions.Scan
               (scan_left, scan_right)
             }
+
+            it("returns empty lists for empty inputs", () =>
+              to_be(
+                (list{}, list{}),
+                expect((scan_left(\"+", 10, list{}), scan_right(\"+", 10, list{}))),
+                ...
+              )
+            )
 
             describe(
               "scan_left",
