@@ -247,6 +247,52 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Euclidean laws", () => {
+    it("should use the supplied equality to exclude zero operands", () => {
+      module NormalizeZero = {
+        type t = int
+        let normalize = a => a == -99 ? 0 : a
+        let eq = (a, b) => normalize(a) == normalize(b)
+      }
+      module AlternateZero = {
+        include Int.Euclidean_Ring
+        let multiply = (a, b) => NormalizeZero.normalize(a) * NormalizeZero.normalize(b)
+        let modulo = (a, b) =>
+          NormalizeZero.eq(b, zero) ? zero : Int.Euclidean_Ring.modulo(a, b)
+      }
+      module V = Verify.Compare.Euclidean_Ring(AlternateZero, NormalizeZero)
+      to_be((true, true, true, true, true), expect((
+        V.integral_domain(2, -99),
+        V.integral_domain(-99, 2),
+        V.remainder(5, -99),
+        V.submultiplicative(2, -99),
+        V.submultiplicative(-99, 2),
+      )), ...)
+    })
+
+    it("should check degree monotonicity only for nonzero factors", () => {
+      module InvalidDegree = {
+        include Int.Euclidean_Ring
+        let degree = a => a == 2 ? 2 : 0
+      }
+      module ZeroProduct = {
+        include Int.Euclidean_Ring
+        let multiply = (_, _) => zero
+        let degree = a => a == zero ? 10 : Int.Euclidean_Ring.degree(a)
+      }
+      module Good = Verify.Euclidean_Ring(Int.Euclidean_Ring)
+      module Bad = Verify.Euclidean_Ring(InvalidDegree)
+      module Zero = Verify.Euclidean_Ring(ZeroProduct)
+      to_be((true, true, true, false, false), expect((
+        Good.submultiplicative(2, 0),
+        Good.submultiplicative(0, 2),
+        Good.submultiplicative(2, 3),
+        Bad.submultiplicative(2, 3),
+        Zero.submultiplicative(2, 3),
+      )), ...)
+    })
+  })
+
   describe("Array", () => {
     it("should zip_with to the shorter input", () =>
       to_be([11, 22], expect(Array.zip_with((a, b) => a + b, [1, 2, 3], [10, 20])), ...)

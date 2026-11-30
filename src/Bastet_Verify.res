@@ -445,25 +445,28 @@ module Compare = {
 
     let integral_domain: (R.t, R.t) => bool = (a, b) => {
       open I
-      !(!E.eq(a, R.zero) && b != R.zero) || !E.eq(\"|*|"(a, b), R.zero)
+      E.eq(a, R.zero) || E.eq(b, R.zero) || !E.eq(\"|*|"(a, b), R.zero)
     }
 
     let non_negative_degree: R.t => bool = a => E.eq(a, R.zero) || R.degree(a) >= 0
 
     let remainder: (R.t, R.t) => bool = (a, b) => {
       open I
-      if b != R.zero {
+      if E.eq(b, R.zero) {
+        true
+      } else {
         let q = \"|/|"(a, b)
         let r = \"|%|"(a, b)
         E.eq(a, \"|+|"(\"|*|"(q, b), r)) && (E.eq(r, R.zero) || R.degree(r) < R.degree(b))
-      } else {
-        true
       }
     }
 
     let submultiplicative: (R.t, R.t) => bool = (a, b) => {
       open I
-      R.degree(a) <= R.degree(\"|*|"(a, b))
+      E.eq(a, R.zero) || E.eq(b, R.zero) || {
+        let product = \"|*|"(a, b)
+        !E.eq(product, R.zero) && R.degree(a) <= R.degree(product)
+      }
     }
   }
 
