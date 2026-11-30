@@ -95,6 +95,45 @@ describe("Semantic audit regressions", () => {
     )
   })
 
+  describe("Verify associativity", () => {
+    it("should reject subtraction for Semigroup and Group", () => {
+      module Subtraction = {
+        type t = int
+        let append = (a, b) => a - b
+        let empty = 0
+        let inverse = a => -a
+      }
+      module Semigroup = Verify.Semigroup(Subtraction)
+      module Group = Verify.Group(Subtraction)
+      to_be((false, false), expect((
+        Semigroup.associativity(9, 4, 2),
+        Group.associativity(9, 4, 2),
+      )), ...)
+    })
+
+    it("should reject concatenation with a reversed right operand for Semigroup_Any, Group_Any, and Alt", () => {
+      module ReverseAppend = {
+        type t<'a> = list<'a>
+        let append = (xs, ys) => Stdlib_List.concat(xs, Stdlib_List.reverse(ys))
+        let empty = list{}
+        let inverse = Stdlib_List.reverse
+        let map = (f, xs) => Stdlib_List.map(xs, f)
+        let alt = append
+      }
+      module Semigroup = Verify.Semigroup_Any(ReverseAppend)
+      module Group = Verify.Group_Any(ReverseAppend)
+      module Alt = Verify.Alt(ReverseAppend)
+      let a = list{1}
+      let b = list{2}
+      let c = list{3}
+      to_be((false, false, false), expect((
+        Semigroup.associativity(a, b, c),
+        Group.associativity(a, b, c),
+        Alt.associativity(a, b, c),
+      )), ...)
+    })
+  })
+
   describe("Array", () => {
     it("should zip_with to the shorter input", () =>
       to_be([11, 22], expect(Array.zip_with((a, b) => a + b, [1, 2, 3], [10, 20])), ...)
