@@ -294,6 +294,28 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Applicative", () => {
+    it("should reject interchange when apply discards extra functions", () => {
+      module FirstFunction = {
+        include Array.Applicative
+        let apply = (fs, xs) =>
+          switch Stdlib_Array.get(fs, 0) {
+          | Some(f) => Stdlib_Array.map(xs, f)
+          | None => []
+          }
+      }
+      module Bad = Verify.Applicative(FirstFunction)
+      module Good = Verify.Applicative(Array.Applicative)
+      let increment = x => x + 1
+      let double = x => x * 2
+      to_be((true, false, true), expect((
+        Bad.interchange([increment], 3),
+        Bad.interchange([increment, double], 3),
+        Good.interchange([increment, double], 3),
+      )), ...)
+    })
+  })
+
   describe("Verify Alternative", () => {
     it("should reject an empty function context that returns the argument's error", () => {
       module Alt = Result.Alt(StringType)

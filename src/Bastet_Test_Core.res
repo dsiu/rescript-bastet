@@ -418,8 +418,16 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
       T.suite(
         name ++ ".Apply",
         list{
-          Q.property(~name="should satisfy associative composition", AA.make(Q.arbitrary_int), n =>
-            V.associative_composition(A.pure(\"++"("!", ...)), A.pure(Int.toString(_)), n)
+          Q.property3(
+            ~name="should satisfy associative composition",
+            AA.make(Q.arbitrary_int),
+            AA.make(Q.arbitrary_int),
+            AA.make(Q.arbitrary_int),
+            (scales, offsets, values) => V.associative_composition(
+              A.map(scale => x => x * scale, scales),
+              A.map(offset => x => x + offset, offsets),
+              values,
+            ),
           ),
         },
       )
@@ -441,10 +449,11 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
             AA.make(Q.arbitrary_int),
             V.homomorphism(x => A.map(Int.toString(_), x), ...),
           ),
-          Q.property(
+          Q.property2(
             ~name="should satisfy interchange",
+            AA.make(Q.arbitrary_int),
             Q.arbitrary_int,
-            V.interchange(A.pure(Int.toString(_)), ...),
+            (offsets, x) => V.interchange(A.map(offset => n => n + offset, offsets), x),
           ),
         },
       )
@@ -460,15 +469,23 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
       T.suite(
         name ++ ".Monad",
         list{
-          Q.property(
+          Q.property3(
             ~name="should satisfy associativity",
             AA.make_bound(Q.arbitrary_int),
-            V.associativity(\"<."(M.pure, Int.toString(_)), \"<."(M.pure, \"++"("!", ...)), ...),
+            AA.make(Q.arbitrary_int),
+            AA.make(Q.arbitrary_int),
+            (source, offsets, scales) =>
+              V.associativity(
+                x => M.map(offset => x + offset, offsets),
+                x => M.map(scale => x * scale, scales),
+                source,
+              ),
           ),
-          Q.property(
+          Q.property2(
             ~name="should satisfy identity",
             Q.arbitrary_int,
-            V.identity(\"<."(M.pure, Int.toString(_)), ...),
+            AA.make(Q.arbitrary_int),
+            (x, offsets) => V.identity(n => M.map(offset => n + offset, offsets), x),
           ),
           Q.property(
             ~name="should satisfy right identity",
