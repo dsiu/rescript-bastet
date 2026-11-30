@@ -13,6 +13,7 @@ module Stdlib_Int = Int
 module Stdlib_List = List
 module Stdlib_Option = Option
 module Stdlib_Result = Result
+module Stdlib_String = String
 
 open! Bastet
 
@@ -162,6 +163,50 @@ describe("Semantic audit regressions", () => {
       to_be((false, true), expect((
         Bad.right_identity((7, 3)),
         Good.right_identity((7, 3)),
+      )), ...)
+    })
+  })
+
+  describe("Verify Ord", () => {
+    it("should reject a comparator that claims both operands are greater", () => {
+      module BothGreater = {
+        include Int.Ord
+        let compare = (a, b) => a == b ? #equal_to : #greater_than
+      }
+      module Bad = Verify.Ord(BothGreater)
+      module Good = Verify.Ord(Int.Ord)
+      to_be((false, true, true), expect((
+        Bad.antisymmetry(1, 2),
+        Good.antisymmetry(1, 2),
+        Good.antisymmetry(2, 1),
+      )), ...)
+    })
+
+    it("should accept a tie under case-insensitive equality", () => {
+      module CaseInsensitive = {
+        type t = string
+        let compare = (a, b) =>
+          String.Ord.compare(Stdlib_String.toLowerCase(a), Stdlib_String.toLowerCase(b))
+        let eq = (a, b) => compare(a, b) == #equal_to
+      }
+      module Ord = Verify.Ord(CaseInsensitive)
+      to_be(true, expect(Ord.antisymmetry("A", "a")), ...)
+    })
+
+    it("should reject disagreement between comparison and equality", () => {
+      module FalseTie = {
+        include Int.Ord
+        let compare = (_, _) => #equal_to
+      }
+      module FalseOrder = {
+        include Int.Ord
+        let eq = (_, _) => true
+      }
+      module Tie = Verify.Ord(FalseTie)
+      module Order = Verify.Ord(FalseOrder)
+      to_be((false, false), expect((
+        Tie.antisymmetry(1, 2),
+        Order.antisymmetry(1, 2),
       )), ...)
     })
   })
