@@ -140,7 +140,7 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
           name ++ ".Quasigroup",
           list{
             Q.property3(
-              ~name="should satisfy associativity",
+              ~name="should satisfy cancellation",
               A.make,
               A.make,
               A.make,
@@ -324,7 +324,7 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
       T.suite(
         name ++ ".Quasigroup",
         list{
-          Q.property3(~name="should satisfy associativity", A.make, A.make, A.make, V.cancellative),
+          Q.property3(~name="should satisfy cancellation", A.make, A.make, A.make, V.cancellative),
         },
       )
   }

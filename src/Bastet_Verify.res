@@ -77,6 +77,11 @@ module Compare = {
 
   module Medial_Quasigroup = (Q: MEDIAL_QUASIGROUP, E: EQ with type t = Q.t) => {
     include Quasigroup(Q, E)
+
+    let bicommutativity: (Q.t, Q.t, Q.t, Q.t) => bool = {
+      module M = Medial_Magma(Q, E)
+      M.bicommutativity
+    }
   }
 
   module Loop = (L: LOOP, E: EQ with type t = L.t) => {

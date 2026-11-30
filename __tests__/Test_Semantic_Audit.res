@@ -245,6 +245,18 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Medial Quasigroup", () => {
+    it("should distinguish cancellation from mediality", () => {
+      module Concatenation = Verify.Medial_Quasigroup(String.Monoid)
+      module Addition = Verify.Medial_Quasigroup(Int.Additive.Medial_Quasigroup)
+      to_be((true, false, true), expect((
+        Concatenation.cancellative("x", "a", "b"),
+        Concatenation.bicommutativity("a", "b", "c", "d"),
+        Addition.bicommutativity(1, 2, 3, 4),
+      )), ...)
+    })
+  })
+
   describe("Verify Bounded Lattice", () => {
     it("should use instance equality for noncanonical lattice elements", () => {
       module CanonicalBool = {

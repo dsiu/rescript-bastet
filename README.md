@@ -58,6 +58,11 @@ repository's JavaScript dependencies and pass the v0.17.0 driver to
 `bash __tests__/probe-ppx-let.sh /absolute/path/to/ppx_let/ppx.exe`.
 The probe builds a temporary consumer against the committed Bastet source.
 
+`Verify.Quasigroup.cancellative` checks cancellation, which does not establish
+that division has a solution for every pair. The interface exposes only the
+binary operation. `Verify.Medial_Quasigroup.bicommutativity` checks the medial
+law separately.
+
 ## Installation
 
 ### Bucklescript/ReasonML
