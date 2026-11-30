@@ -1,15 +1,11 @@
-module Stdlib_Promise = Promise
+module Stdlib_Array = Array
+module Stdlib_Option = Option
 
 open! Bastet
 
 open RescriptMocha.Mocha
 open BsChai.Expect.Expect
 open BsChai.Expect.Combos.End
-
-let \"<." = Function.Infix.\"<."
-
-@module("perf_hooks") @scope("performance")
-external now: unit => float = "now"
 
 module CallbackMonad: Interface.MONAD with type t<'a> = ('a => unit) => unit = {
   type t<'a> = ('a => unit) => unit
@@ -39,11 +35,15 @@ module CallbackMonad: Interface.MONAD with type t<'a> = ('a => unit) => unit = {
 
 module PPXLet = PPX_Let.Make(CallbackMonad)
 
-let delayed_cb = (delay, cb) => ignore(setTimeout(() => cb(now()), delay))
-
-let fast_cb = cb => delayed_cb(100, cb)
-
-let slow_cb = cb => delayed_cb(200, cb)
+let controlled = (label, subscriptions) => {
+  let callback = ref(None)
+  let subscribe = cb => {
+    Stdlib_Array.push(subscriptions, label)
+    callback := Some(cb)
+  }
+  let resolve = value => Stdlib_Option.getOrThrow(callback.contents)(value)
+  (subscribe, resolve)
+}
 
 let bind_both = (ta, tb) => {
   open PPXLet.Let_syntax
@@ -51,35 +51,40 @@ let bind_both = (ta, tb) => {
 }
 
 describe("PPX_Let", () => {
-  describe("bind", () => {
-    RescriptMocha.Async.it("should resolve first callback first when it resolves faster", done => {
-      bind_both(fast_cb, slow_cb)(((a, b)) => {
-        expect(a)->to_be_below(b, _)
-        done()
-      })
-    })
-
-    RescriptMocha.Async.it("should resolve first callback first when it resolves slower", done => {
-      bind_both(slow_cb, fast_cb)(((a, b)) => {
-        expect(a)->to_be_below(b, _)
-        done()
-      })
-    })
+  it("bind subscribes to the second callback only after the first resolves", () => {
+    let subscriptions = []
+    let results = []
+    let (left, resolve_left) = controlled("left", subscriptions)
+    let (right, resolve_right) = controlled("right", subscriptions)
+    bind_both(left, right)(value => Stdlib_Array.push(results, value)->ignore)
+    let before = Stdlib_Array.copy(subscriptions)
+    resolve_left(7)
+    let before_right = Stdlib_Array.copy(results)
+    resolve_right("done")
+    to_be(
+      (["left"], ["left", "right"], [], [(7, "done")]),
+      expect((before, subscriptions, before_right, results)),
+      ...
+    )
   })
 
-  describe("both", () => {
-    RescriptMocha.Async.it("should resolve first callback first when it resolves faster", done => {
-      PPXLet.Let_syntax.both(fast_cb, slow_cb)(((a, b)) => {
-        expect(a)->to_be_below(b, _)
-        done()
-      })
-    })
-
-    RescriptMocha.Async.it("should resolve first callback second when it resolves slower", done => {
-      PPXLet.Let_syntax.both(slow_cb, fast_cb)(((a, b)) => {
-        expect(a)->to_be_above(b, _)
-        done()
-      })
-    })
+  it("both subscribes immediately and preserves operand order in either settlement order", () => {
+    let run = right_first => {
+      let subscriptions = []
+      let results = []
+      let (left, resolve_left) = controlled("left", subscriptions)
+      let (right, resolve_right) = controlled("right", subscriptions)
+      PPXLet.Let_syntax.both(left, right)(value => Stdlib_Array.push(results, value)->ignore)
+      let before = Stdlib_Array.copy(subscriptions)
+      let (first, second) = right_first
+        ? (() => resolve_right("done"), () => resolve_left(7))
+        : (() => resolve_left(7), () => resolve_right("done"))
+      first()
+      let partial = Stdlib_Array.copy(results)
+      second()
+      (before, subscriptions, partial, results)
+    }
+    let expected = (["left", "right"], ["left", "right"], [], [(7, "done")])
+    to_be((expected, expected), expect((run(false), run(true))), ...)
   })
 })

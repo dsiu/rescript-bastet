@@ -5,6 +5,8 @@ module Stdlib_Promise = Promise
 open! Bastet
 
 open RescriptMocha.Mocha
+open BsChai.Expect.Expect
+open BsChai.Expect.Combos.End
 open BsJsverify.Verify.Arbitrary
 open BsJsverify.Verify.Property
 
@@ -24,9 +26,31 @@ module ComparePromise = {
     Obj.magic(Stdlib_Promise.then(a, a' => Stdlib_Promise.then(b, b' => Stdlib_Promise.resolve(a' == b'))))
 }
 
+exception TestRejection
+
 describe("Promise", () => {
-  let promise = a =>
-    Stdlib_Promise.make((resolve, _) => ignore(setTimeout(() => resolve(a), 10)))
+  let promise = Stdlib_Promise.resolve
+
+  RescriptMocha.Promise_.it("propagates rejected values without running callbacks", async () => {
+    let input = Stdlib_Promise.withResolvers()
+    let calls = ref(0)
+    let f = n => {
+      calls := calls.contents + 1
+      n + 1
+    }
+    let saw_rejection = async value => {
+      try {
+        let _ = await value
+        false
+      } catch {
+      | TestRejection => true
+      }
+    }
+    let mapped = saw_rejection(Promise.Functor.map(f, input.promise))
+    let applied = saw_rejection(Promise.Apply.apply(Stdlib_Promise.resolve(f), input.promise))
+    input.reject(TestRejection)
+    to_be((true, true, 0), expect((await mapped, await applied, calls.contents)), ...)
+  })
 
   describe("Functor", () => {
     module V = Verify.Compare.Functor(Promise.Functor, ComparePromise)
