@@ -418,7 +418,8 @@ module Compare = {
 
     let additive_inverse: R.t => bool = a => {
       open I
-      E.eq(\"|+|"(\"|-|"(R.zero, a), a), R.zero)
+      let inverse = \"|-|"(R.zero, a)
+      E.eq(\"|+|"(inverse, a), R.zero) && E.eq(\"|+|"(a, inverse), R.zero)
     }
   }
 
