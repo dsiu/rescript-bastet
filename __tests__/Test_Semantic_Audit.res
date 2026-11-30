@@ -88,9 +88,11 @@ describe("Semantic audit regressions", () => {
 
   describe("Interface", () => {
     it("should preserve ordering conversion and inversion", () =>
-      to_be((#less_than, #equal_to, #greater_than), expect((
+      to_be((#less_than, #greater_than, #equal_to, #less_than, #greater_than), expect((
         Interface.int_to_ordering(-1),
+        Interface.invert(#less_than),
         Interface.invert(#equal_to),
+        Interface.invert(#greater_than),
         Interface.unsafe_compare(2, 1),
       )), ...)
     )
@@ -457,20 +459,23 @@ describe("Semantic audit regressions", () => {
 
     it("should mutate and return the inserted dict", () => {
       let dict = Stdlib_Dict.make()
-      to_be(2, expect(Dict.insert("x", 2, dict)->Stdlib_Dict.get("x")->Stdlib_Option.getOrThrow), ...)
+      let output = Dict.insert("x", 2, dict)
+      to_be((true, Some(2)), expect((output === dict, Stdlib_Dict.get(dict, "x"))), ...)
     })
   })
 
   describe("Option", () => {
-    it("should preserve maybe argument order", () =>
-      to_be("none", expect(Option.maybe(~f=x => Stdlib_Int.toString(x), ~default="none", None)), ...)
-    )
+    it("should preserve maybe argument order", () => {
+      let render = Option.maybe(~f=x => Stdlib_Int.toString(x), ~default="none", ...)
+      to_be(("none", "42"), expect((render(None), render(Some(42)))), ...)
+    })
   })
 
   describe("Result", () => {
-    it("should preserve result eliminator branch order", () =>
-      to_be("error:bad", expect(Result.result(x => "ok:" ++ Stdlib_Int.toString(x), x => "error:" ++ x, Error("bad"))), ...)
-    )
+    it("should preserve result eliminator branch order", () => {
+      let render = Result.result(x => "ok:" ++ Stdlib_Int.toString(x), x => "error:" ++ x, ...)
+      to_be(("ok:42", "error:bad"), expect((render(Ok(42)), render(Error("bad")))), ...)
+    })
 
     it("should preserve Error before Ok ordering", () =>
       to_be(#less_than, expect(ResultIntStringOrd.compare(Error("a"), Ok(1))), ...)

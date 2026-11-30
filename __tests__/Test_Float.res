@@ -52,6 +52,16 @@ describe("Float", () => {
 
   it("checks division cancellation when distinct quotients round to the same four digits", () => {
     module V = Bastet.Verify.Compare.Quasigroup(Bastet.Float.Divisive.Quasigroup, ApproximatelyEq)
-    to_be(true, expect(V.cancellative(111.47255920608163, 95.25300888991893, 95.31170915723541)))
+    let a = 111.47255920608163
+    let b = 95.25300888991893
+    let c = 95.31170915723541
+    let left = a /. b
+    let right = a /. c
+    let round = Float.toPrecision(_, ~digits=4)
+    to_be((true, true, true), expect((
+      left != right,
+      round(left) == round(right),
+      V.cancellative(a, b, c),
+    )), ...)
   })
 })
