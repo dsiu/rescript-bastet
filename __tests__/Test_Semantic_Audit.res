@@ -211,6 +211,21 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Semiring", () => {
+    it("should reject a multiplication with only a left identity", () => {
+      module LeftIdentity = {
+        include Int.Semiring
+        let multiply = (_, b) => b
+      }
+      module Bad = Verify.Semiring(LeftIdentity)
+      module Good = Verify.Semiring(Int.Semiring)
+      to_be((false, true), expect((
+        Bad.multiplicative_identity(2),
+        Good.multiplicative_identity(2),
+      )), ...)
+    })
+  })
+
   describe("Verify reciprocal laws", () => {
     it("should reject a Field whose reciprocal is always zero", () => {
       module ZeroReciprocal = {

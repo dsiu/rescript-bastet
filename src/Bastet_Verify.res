@@ -402,7 +402,8 @@ module Compare = {
     let multiplicative_associativity: (S.t, S.t, S.t) => bool = (a, b, c) =>
       E.eq(\"|*|"(\"|*|"(a, b), c), \"|*|"(a, \"|*|"(b, c)))
 
-    let multiplicative_identity: S.t => bool = a => E.eq(\"|*|"(S.one, a), a)
+    let multiplicative_identity: S.t => bool = a =>
+      E.eq(\"|*|"(S.one, a), a) && E.eq(\"|*|"(a, S.one), a)
 
     let distributivity: (S.t, S.t, S.t) => bool = (a, b, c) =>
       E.eq(\"|*|"(a, \"|+|"(b, c)), \"|+|"(\"|*|"(a, b), \"|*|"(a, c))) &&
