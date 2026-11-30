@@ -182,6 +182,7 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
               A.make,
               V.multiplicative_identity,
             ),
+            Q.property(~name="should satisfy zero absorption", A.make, V.zero_absorption),
             Q.property3(
               ~name="should satisfy distributivity",
               A.make,
@@ -813,6 +814,7 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
             A.make,
             V.multiplicative_identity,
           ),
+          Q.property(~name="should satisfy zero absorption", A.make, V.zero_absorption),
           Q.property3(
             ~name="should satisfy distributivity",
             A.make,

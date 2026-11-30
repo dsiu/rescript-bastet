@@ -224,6 +224,25 @@ describe("Semantic audit regressions", () => {
         Good.multiplicative_identity(2),
       )), ...)
     })
+
+    it("should reject a multiplication that fails to absorb zero on either side", () => {
+      module BadLeft = {
+        include Int.Semiring
+        let multiply = (a, b) => a == zero ? b : Int.Semiring.multiply(a, b)
+      }
+      module BadRight = {
+        include Int.Semiring
+        let multiply = (a, b) => b == zero ? a : Int.Semiring.multiply(a, b)
+      }
+      module Left = Verify.Semiring(BadLeft)
+      module Right = Verify.Semiring(BadRight)
+      module Good = Verify.Semiring(Int.Semiring)
+      to_be((false, false, true), expect((
+        Left.zero_absorption(2),
+        Right.zero_absorption(2),
+        Good.zero_absorption(2),
+      )), ...)
+    })
   })
 
   describe("Verify reciprocal laws", () => {

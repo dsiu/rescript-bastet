@@ -405,6 +405,9 @@ module Compare = {
     let multiplicative_identity: S.t => bool = a =>
       E.eq(\"|*|"(S.one, a), a) && E.eq(\"|*|"(a, S.one), a)
 
+    let zero_absorption: S.t => bool = a =>
+      E.eq(\"|*|"(S.zero, a), S.zero) && E.eq(\"|*|"(a, S.zero), S.zero)
+
     let distributivity: (S.t, S.t, S.t) => bool = (a, b, c) =>
       E.eq(\"|*|"(a, \"|+|"(b, c)), \"|+|"(\"|*|"(a, b), \"|*|"(a, c))) &&
       E.eq(\"|*|"(\"|+|"(a, b), c), \"|+|"(\"|*|"(a, c), \"|*|"(b, c)))
