@@ -63,6 +63,10 @@ that division has a solution for every pair. The interface exposes only the
 binary operation. `Verify.Medial_Quasigroup.bicommutativity` checks the medial
 law separately.
 
+For function-valued laws, pass an output comparison on sample inputs to
+`Verify.Semigroupoid.associativity_with` or `Verify.Category.identity_with`.
+The default variants use structural equality, which cannot compare closures.
+
 ## Installation
 
 ### Bucklescript/ReasonML

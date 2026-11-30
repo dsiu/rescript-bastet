@@ -244,19 +244,28 @@ module Compare = {
   module Semigroupoid = (S: SEMIGROUPOID, E: EQ2 with type t<'a, 'b> = S.t<'a, 'b>) => {
     module I = Infix.Semigroupoid(S)
 
-    let associativity: (S.t<'c, 'd>, S.t<'b, 'c>, S.t<'a, 'b>) => bool = (a, b, c) => {
+    let associativity_with: (
+      (S.t<'a, 'd>, S.t<'a, 'd>) => bool,
+      S.t<'c, 'd>,
+      S.t<'b, 'c>,
+      S.t<'a, 'b>,
+    ) => bool = (eq, a, b, c) => {
       open I
-      E.eq(\"<."(\"<."(a, b), c), \"<."(a, \"<."(b, c)))
+      eq(\"<."(\"<."(a, b), c), \"<."(a, \"<."(b, c)))
     }
+
+    let associativity = (a, b, c) => associativity_with(E.eq, a, b, c)
   }
 
   module Category = (C: CATEGORY, E: EQ2 with type t<'a, 'b> = C.t<'a, 'b>) => {
     module I = Infix.Semigroupoid(C)
 
-    let identity: C.t<'a, 'b> => bool = a => {
+    let identity_with: ((C.t<'a, 'b>, C.t<'a, 'b>) => bool, C.t<'a, 'b>) => bool = (eq, a) => {
       open I
-      E.eq(\"<."(C.id, a), a) && E.eq(\"<."(a, C.id), a)
+      eq(\"<."(C.id, a), a) && eq(\"<."(a, C.id), a)
     }
+
+    let identity = a => identity_with(E.eq, a)
   }
 
   module Eq = (E: EQ) => {

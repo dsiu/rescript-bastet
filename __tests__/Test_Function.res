@@ -1,6 +1,7 @@
 // prevent Bastet shadowing Float
 module Stdlib_Float = Float
 module Stdlib_Int = Int
+module Stdlib_String = String
 
 open Bastet
 
@@ -94,16 +95,16 @@ describe("Function", () => {
       "should satisfy associativity",
       arb_nat,
       n => {
-        module V = Verify.Compare.Semigroupoid(
-          Function.Semigroupoid,
-          {
-            type t<'a, 'b> = 'a => 'b
-
-            let eq = Obj.magic((a, b) => a(n) == b(n))
+        module V = Verify.Semigroupoid(Function.Semigroupoid)
+        V.associativity_with(
+          (f, g) => {
+            let expected = n->Stdlib_Int.toString->Stdlib_String.length
+            f(n) == expected + 1 && g(n) == expected + 1
           },
+          Stdlib_String.length,
+          s => s ++ "!",
+          Stdlib_Int.toString(_),
         )
-
-        V.associativity(\"=="("123!", ...), \"++"("!", ...), Stdlib_Int.toString(_))
       },
     )
   )
@@ -112,16 +113,8 @@ describe("Function", () => {
       "should satisfy identity",
       arb_nat,
       n => {
-        module V = Verify.Compare.Category(
-          Function.Category,
-          {
-            type t<'a, 'b> = 'a => 'b
-
-            let eq = Obj.magic((a, b) => a(n) == b(n))
-          },
-        )
-
-        V.identity(Stdlib_Int.toString(_))
+        module V = Verify.Category(Function.Category)
+        V.identity_with((f, g) => f(n) == g(n), Stdlib_Int.toString(_))
       },
     )
   )
@@ -166,6 +159,11 @@ describe("Function", () => {
     )
   })
   describe("Contravariant", () => {
+    it("should pass the mapped argument to the original function", () => {
+      module V = Function.Contravariant({type t = string})
+      let render = V.cmap(Stdlib_String.length, Stdlib_Int.toString(_))
+      to_be("4", expect(render("abcd")), ...)
+    })
     property1(
       "should satisfy identity",
       arb_nat,
@@ -204,6 +202,11 @@ describe("Function", () => {
     )
   })
   describe("Bicontravariant", () => {
+    it("should map both arguments before calling the original function", () => {
+      module V = Function.Bicontravariant({type t = int})
+      let combine = V.bicmap(Stdlib_String.length, a => a * 2, (a, b) => a - b)
+      to_be(-3, expect(combine("abc", 3)), ...)
+    })
     property2(
       "should satisfy identity",
       arb_nat,
