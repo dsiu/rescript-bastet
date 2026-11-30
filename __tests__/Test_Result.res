@@ -286,6 +286,10 @@ describe("Result", () => {
   })
   describe("Bifunctor", () => {
     module V = Verify.Bifunctor(Result.Bifunctor)
+    it("applies the mapper for the selected constructor", () => {
+      let map = Result.Bifunctor.bimap(n => n + 1, s => s ++ "!", ...)
+      to_be((Ok(4), Error("failure!")), expect((map(Ok(3)), map(Error("failure")))), ...)
+    })
     property1("should satisfy identity", arb_result(arb_string, arb_nat), V.identity)
     property1(
       "should satisfy composition",
@@ -295,6 +299,11 @@ describe("Result", () => {
   })
   describe("Apply", () => {
     module V = Verify.Apply(Functors.ResultF.String.Apply)
+    it("prefers the function error when both inputs fail", () =>
+      to_be(Error("function"), expect(
+        Functors.ResultF.String.Apply.apply(Error("function"), Error("value")),
+      ), ...)
+    )
     property1(
       "should satisfy associative composition",
       arb_result(arb_nat, arb_string),
@@ -324,6 +333,14 @@ describe("Result", () => {
   })
   describe("Alt", () => {
     module V = Verify.Alt(Functors.ResultF.String.Alt)
+    it("keeps a successful left value and otherwise uses the right result", () => {
+      let alt = Functors.ResultF.String.Alt.alt
+      to_be((Ok(1), Ok(2), Error("right")), expect((
+        alt(Ok(1), Ok(2)),
+        alt(Error("left"), Ok(2)),
+        alt(Error("left"), Error("right")),
+      )), ...)
+    })
     property3(
       "should satisfy associativity",
       arb_result(arb_nat, arb_string),
@@ -556,8 +573,17 @@ describe("Result", () => {
     property1("should satisfy involution", arb_result(arb_bool, Toggle.arb_toggle), V.involution)
   })
   describe("Boolean_Algebra", () => {
+    module Logic = Result.Many_Valued_Logic.Boolean_Algebra(Bool.Boolean_Algebra, Toggle.Boolean_Algebra)
+    it("preserves the intended payload when negation crosses constructors", () =>
+      to_be((Error(Toggle.Off), Error(Toggle.On), Ok(false), Ok(true)), expect((
+        Logic.not(Ok(true)),
+        Logic.not(Ok(false)),
+        Logic.not(Error(On)),
+        Logic.not(Error(Off)),
+      )), ...)
+    )
     module V = Verify.Compare.Boolean_Algebra(
-      Result.Many_Valued_Logic.Boolean_Algebra(Bool.Boolean_Algebra, Toggle.Boolean_Algebra),
+      Logic,
       Result.Many_Valued_Logic.Quasireflexive_Eq(Bool.Boolean_Algebra, Toggle.Boolean_Algebra),
     )
 

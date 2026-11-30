@@ -41,13 +41,18 @@ describe("Tuple", () => {
   })
   describe("Apply", () => {
     module V = Verify.Apply(TupleF.String.Apply)
+    it("appends the function log before the value log", () =>
+      to_be(("function;value;", 4), expect(
+        TupleF.String.Apply.apply(("function;", x => x + 1), ("value;", 3)),
+      ), ...)
+    )
     property1(
       "should satisfy associative composition",
       arb_tuple((arb_string, arb_nat)),
       n =>
         V.associative_composition(
-          (String.Monoid.empty, \"++"("!", ...)),
-          (String.Monoid.empty, Stdlib_Int.toString(_)),
+          ("format;", \"++"("!", ...)),
+          ("convert;", Stdlib_Int.toString(_)),
           n,
         ),
     )
@@ -63,18 +68,19 @@ describe("Tuple", () => {
     property1(
       "should satisfy interchange",
       arb_nat,
-      V.interchange((String.Monoid.empty, Stdlib_Int.toString(_)), ...),
+      V.interchange(("convert;", Stdlib_Int.toString(_)), ...),
     )
   })
   describe("Monad", () => {
     module V = Verify.Monad(TupleF.String.Monad)
-    let pure = TupleF.String.Applicative.pure
+    let convert = n => ("convert;", Stdlib_Int.toString(n))
+    let format = s => ("format;", s ++ "!")
     property1(
       "should satisfy associativity",
       arb_tuple((arb_string, arb_nat)),
-      V.associativity(\"<."(pure, Stdlib_Int.toString(_)), \"<."(pure, \"++"("!", ...)), ...),
+      V.associativity(convert, format, ...),
     )
-    property1("should satisfy identity", arb_nat, V.identity(\"<."(pure, Stdlib_Int.toString(_)), ...))
+    property1("should satisfy identity", arb_nat, V.identity(convert, ...))
     property1("should satisfy right identity", arb_tuple((arb_string, arb_nat)), V.right_identity)
   })
   describe("Foldable", () => {
@@ -115,16 +121,18 @@ describe("Tuple", () => {
     }
 
     it(
-      "should traverse the array",
+      "should traverse the tuple",
       () => {
-        let positive_int = x => x >= 0 ? list{x} : list{}
+        let positive_int = x => x >= 0 ? list{x, x + 1} : list{}
 
-        to_be(list{("foo", 123)}, expect(traverse(positive_int, ("foo", 123))), ...)
-        to_be(list{}, expect(traverse(positive_int, ("bar", -123))), ...)
+        to_be((list{("foo", 123), ("foo", 124)}, list{}), expect((
+          traverse(positive_int, ("foo", 123)),
+          traverse(positive_int, ("bar", -123)),
+        )), ...)
       },
     )
     it(
-      "should sequence the array",
+      "should sequence the tuple",
       () => {
         to_be(list{("foo", 123)}, expect(sequence(("foo", list{123}))), ...)
         to_be(list{}, expect(sequence(("bar", list{}))), ...)
@@ -134,6 +142,13 @@ describe("Tuple", () => {
   describe("Eq", () => {
     module E = Tuple.Eq(String.Eq, Int.Eq)
     module V = Verify.Eq(E)
+    it("compares both fields", () =>
+      to_be((false, false, true), expect((
+        E.eq(("same", 1), ("same", 2)),
+        E.eq(("left", 1), ("right", 1)),
+        E.eq(("same", 1), ("same", 1)),
+      )), ...)
+    )
     property1("should satisfy reflexivity", arb_tuple((arb_string, arb_nat)), V.reflexivity)
     property2(
       "should satisfy symmetry",
@@ -151,6 +166,9 @@ describe("Tuple", () => {
   })
   describe("Bifunctor", () => {
     module V = Verify.Bifunctor(Tuple.Bifunctor)
+    it("maps both tuple fields", () =>
+      to_be(("left!", 6), expect(Tuple.Bifunctor.bimap(s => s ++ "!", n => n * 2, ("left", 3))), ...)
+    )
     property1("should satisfy identity", arb_tuple((arb_string, arb_nat)), V.identity)
     property1(
       "should satisfy composition",
