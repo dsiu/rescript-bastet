@@ -1,30 +1,82 @@
+module Stdlib_Date = Date
+module Stdlib_Float = Float
+
 open! Bastet
 
 open RescriptMocha.Mocha
 open BsJsverify.Verify.Arbitrary
 open BsJsverify.Verify.Property
+open BsChai.Expect.Expect
+open BsChai.Expect.Combos.End
 
-let \"<." = Function.Infix.\"<."
+let max_timestamp = 8640000000000000.0
+// The medial law sums four timestamps. This bound keeps every partial sum valid.
+let law_bound = max_timestamp /. 4.0
+let arb_law_date = smap(
+  Stdlib_Date.fromTime,
+  Stdlib_Date.getTime,
+  ~newShow=date => date->Stdlib_Date.getTime->Stdlib_Float.toString,
+  arb_float(-.law_bound, law_bound),
+)
 
 describe("Date", () => {
   describe("Medial Magma", () => {
-    module V = Verify.Medial_Magma(Date.Medial_Magma)
+    module V = Verify.Compare.Medial_Magma(Date.Medial_Magma, Date.Eq)
     property4(
       "should satisfy bicommutativity",
-      arb_date,
-      arb_date,
-      arb_date,
-      arb_date,
+      arb_law_date,
+      arb_law_date,
+      arb_law_date,
+      arb_law_date,
       V.bicommutativity,
     )
   })
   describe("Semigroup", () => {
-    module V = Verify.Semigroup(Date.Semigroup)
-    property3("should satisfy associativity", arb_date, arb_date, arb_date, V.associativity)
+    module V = Verify.Compare.Semigroup(Date.Semigroup, Date.Eq)
+    property3(
+      "should satisfy associativity on representable sums",
+      arb_law_date,
+      arb_law_date,
+      arb_law_date,
+      V.associativity,
+    )
+
+    it("should reject associativity when only one grouping overflows", () => {
+      let check_boundary = (edge, step) => {
+        let a = Stdlib_Date.fromTime(edge)
+        let b = Stdlib_Date.fromTime(step)
+        let c = Stdlib_Date.fromTime(-.step)
+        let append = Date.Semigroup.append
+        let left = append(append(a, b), c)->Stdlib_Date.getTime
+        let right = append(a, append(b, c))->Stdlib_Date.getTime
+        let inside = Stdlib_Date.fromTime(edge -. step)
+        (Stdlib_Float.isNaN(left), right, V.associativity(a, b, c), V.associativity(inside, b, c))
+      }
+      to_be(
+        ((true, max_timestamp, false, true), (true, -.max_timestamp, false, true)),
+        expect((check_boundary(max_timestamp, 1.0), check_boundary(-.max_timestamp, -1.0))),
+        ...
+      )
+    })
   })
   describe("Monoid", () => {
-    module V = Verify.Monoid(Date.Monoid)
+    module V = Verify.Compare.Monoid(Date.Monoid, Date.Eq)
     property1("should satisfy identity", arb_date, V.identity)
+
+    it("should distinguish valid boundary dates from an invalid identity result", () => {
+      module InvalidAppend = {
+        include Date.Monoid
+        let append = (_, _) => Stdlib_Date.fromTime(Stdlib_Float.Constants.nan)
+      }
+      module Bad = Verify.Compare.Monoid(InvalidAppend, Date.Eq)
+      let min_date = Stdlib_Date.fromTime(-.max_timestamp)
+      let max_date = Stdlib_Date.fromTime(max_timestamp)
+      to_be((true, true, false), expect((
+        V.identity(min_date),
+        V.identity(max_date),
+        Bad.identity(max_date),
+      )), ...)
+    })
   })
   describe("Eq", () => {
     module V = Verify.Eq(Date.Eq)
