@@ -67,6 +67,15 @@ For function-valued laws, pass an output comparison on sample inputs to
 `Verify.Semigroupoid.associativity_with` or `Verify.Category.identity_with`.
 The default variants use structural equality, which cannot compare closures.
 
+### Translated documentation tests
+
+The documentation suites run ReScript translations of the upstream OCaml
+examples. To detect edits to the source Markdown before updating the
+translations, run `bash __tests__/check-upstream-examples.sh /path/to/upstream-bastet`.
+Pass an optional revision to check a committed snapshot instead of the upstream
+working tree. The check lists changed files relative to the translation baseline
+and does not require network access.
+
 ## Installation
 
 ### Bucklescript/ReasonML
