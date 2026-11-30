@@ -2,6 +2,7 @@
 module Stdlib_Int = Int
 module Stdlib_List = List
 module Stdlib_Dict = Dict
+module Stdlib_Array = Array
 
 open! Bastet
 
@@ -17,6 +18,53 @@ let \"<." = Function.Infix.\"<."
 
 describe("Dict", () => {
   describe("Functor", () => {
+    it("should map only own enumerable keys", () => {
+      let input: dict<int> = %raw(`Object.assign(Object.create({inherited: 2}), {own: 1})`)
+      let trace = []
+      let output = Dict.Functor.map(value => {
+        Stdlib_Array.push(trace, value)
+        value * 10
+      }, input)
+      to_be((["own"], [("own", 10)], [1]), expect((
+        Stdlib_Dict.keysToArray(output), Stdlib_Dict.toArray(output), trace,
+      )), ...)
+    })
+    it("should not map dictionaries without own keys", () => {
+      let inherited_only: dict<int> = %raw(`Object.create({inherited: 2})`)
+      let trace = []
+      let map = input => Dict.Functor.map(value => {
+        Stdlib_Array.push(trace, value)
+        value * 10
+      }, input)
+      let inherited_output = map(inherited_only)
+      let empty_output = map(Stdlib_Dict.make())
+      to_be(([], [], []), expect((
+        Stdlib_Dict.toArray(inherited_output), Stdlib_Dict.toArray(empty_output), trace,
+      )), ...)
+    })
+    it("should map ordinary own keys in order", () => {
+      let trace = []
+      let output = Dict.Functor.map(value => {
+        Stdlib_Array.push(trace, value)
+        value * 10
+      }, Dict.unsafe_from_object({"first": 1, "second": 2}))
+      to_be(([("first", 10), ("second", 20)], [1, 2]), expect((
+        Stdlib_Dict.toArray(output), trace,
+      )), ...)
+    })
+    it("should read each value when its mapper runs", () => {
+      let input = Dict.unsafe_from_object({"first": 1, "second": 2})
+      let trace = []
+      let output = Dict.Functor.map(value => {
+        Stdlib_Array.push(trace, value)
+        Stdlib_Dict.set(input, "second", 3)
+        Stdlib_Dict.set(input, "added", 4)
+        value * 10
+      }, input)
+      to_be(([("first", 10), ("second", 30)], [1, 3]), expect((
+        Stdlib_Dict.toArray(output), trace,
+      )), ...)
+    })
     module V = Verify.Functor(Dict.Functor)
     property1("should satisfy identity", arb_dict(arb_nat), V.identity)
     property1(
@@ -26,6 +74,18 @@ describe("Dict", () => {
     )
   })
   describe("Apply", () => {
+    it("should apply only to own enumerable keys", () => {
+      let input: dict<int> = %raw(`Object.assign(Object.create({inherited: 2}), {own: 1})`)
+      let trace = []
+      let functions = Stdlib_Dict.fromArray([("f", value => {
+        Stdlib_Array.push(trace, value)
+        value + 1
+      })])
+      let output = Dict.Apply.apply(functions, input)
+      to_be((["own"], [("own", 2)], [1]), expect((
+        Stdlib_Dict.keysToArray(output), Stdlib_Dict.toArray(output), trace,
+      )), ...)
+    })
     module V = Verify.Apply(Dict.Apply)
     property1(
       "should satisfy associative composition",

@@ -45,7 +45,13 @@ module type TRAVERSABLE_F = (A: APPLICATIVE) =>
 module Functor: FUNCTOR with type t<'a> = dict<'a> = {
   type t<'a> = dict<'a>
 
-  let map = (f, a) => Dict.mapValues(a, x => f(x))
+  let map = (f, a) => {
+    let result = Dict.make()
+    a->Dict.keysToArray->Array.forEach(key => {
+      Dict.set(result, key, f(Dict.getUnsafe(a, key)))
+    })
+    result
+  }
 }
 
 module Apply: APPLY with type t<'a> = dict<'a> = {
