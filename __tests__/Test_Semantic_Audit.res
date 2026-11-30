@@ -169,6 +169,17 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Eq", () => {
+    it("should reject a relation whose equal pairs do not imply equal endpoints", () => {
+      module Close = {
+        type t = int
+        let eq = (a, b) => abs(a - b) <= 1
+      }
+      module V = Verify.Eq(Close)
+      to_be((true, true, false), expect((Close.eq(1, 2), Close.eq(2, 3), V.transitivity(1, 2, 3))), ...)
+    })
+  })
+
   describe("Verify Ord", () => {
     it("should reject a comparator that claims both operands are greater", () => {
       module BothGreater = {
