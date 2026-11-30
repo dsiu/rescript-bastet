@@ -18,7 +18,7 @@ module Compare = {
 
     let associativity: (S.t, S.t, S.t) => bool = (a, b, c) => {
       open I
-      E.eq(\"<:>"(a, \"<:>"(b, c)), \"<:>"(a, \"<:>"(b, c)))
+      E.eq(\"<:>"(\"<:>"(a, b), c), \"<:>"(a, \"<:>"(b, c)))
     }
   }
 
@@ -27,7 +27,7 @@ module Compare = {
 
     let associativity: (S.t<'a>, S.t<'a>, S.t<'a>) => bool = (a, b, c) => {
       open I
-      E.eq(\"<:>"(a, \"<:>"(b, c)), \"<:>"(a, \"<:>"(b, c)))
+      E.eq(\"<:>"(\"<:>"(a, b), c), \"<:>"(a, \"<:>"(b, c)))
     }
   }
 
@@ -109,7 +109,7 @@ module Compare = {
     @ocaml.doc(" via {!Interface.LOOP} ")
     let associativity: (G.t, G.t, G.t) => bool = (a, b, c) => {
       open I
-      E.eq(\"<:>"(a, \"<:>"(b, c)), \"<:>"(a, \"<:>"(b, c)))
+      E.eq(\"<:>"(\"<:>"(a, b), c), \"<:>"(a, \"<:>"(b, c)))
     }
   }
 
@@ -125,7 +125,7 @@ module Compare = {
     @ocaml.doc(" via {!Interface.LOOP} ")
     let associativity: (G.t<'a>, G.t<'a>, G.t<'a>) => bool = (a, b, c) => {
       open I
-      E.eq(\"<:>"(a, \"<:>"(b, c)), \"<:>"(a, \"<:>"(b, c)))
+      E.eq(\"<:>"(\"<:>"(a, b), c), \"<:>"(a, \"<:>"(b, c)))
     }
   }
 
@@ -197,7 +197,7 @@ module Compare = {
 
     let associativity: (A.t<'a>, A.t<'a>, A.t<'a>) => bool = (a, b, c) => {
       open I
-      E.eq(\"<|>"(a, \"<|>"(b, c)), \"<|>"(a, \"<|>"(b, c)))
+      E.eq(\"<|>"(\"<|>"(a, b), c), \"<|>"(a, \"<|>"(b, c)))
     }
 
     let distributivity: ('a => 'b, A.t<'a>, A.t<'a>) => bool = (f, a, b) => {
