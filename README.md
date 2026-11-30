@@ -36,6 +36,15 @@ visited those slots.
 The original core `Float.Show` returned `"1."`. Update any snapshots or string
 comparisons that relied on the original core formatting.
 
+### Date addition limits
+
+`Bastet.Date` adds timestamps as milliseconds since the Unix epoch. If a sum
+falls outside JavaScript's inclusive range of ±8,640,000,000,000,000 ms,
+the result is an invalid date. The addition laws apply only when every
+intermediate and final sum in both groupings is representable. A representable
+final sum alone does not guarantee associativity if one grouping overflows
+earlier.
+
 ## Installation
 
 ### Bucklescript/ReasonML
