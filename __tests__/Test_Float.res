@@ -8,10 +8,7 @@ module ArbitraryFloat: Bastet_Test.ARBITRARY
 
   type arbitrary<'a> = arbitrary<'a>
 
-  // Use the same constrained positive range as original Test_JsFloat.ml.
-  // Float is not fully law-abiding for these algebraic structures because of
-  // overflow and precision limits, so the generator keeps multiplied values
-  // comfortably below maxValue while preserving the original test domain.
+  // Keep the original upper cap to avoid overflow in multiplication laws.
   let make = arb_float(
     Bastet_Float.Bounded.bottom,
     Math.pow(Bastet_Float.Bounded.top, ~exp=1.0 /. 150.0),
