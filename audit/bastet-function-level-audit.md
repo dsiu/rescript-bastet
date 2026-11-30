@@ -6,7 +6,7 @@ This audit records source-level comparison of public values/functions in the ori
 
 | Module | Public values/functions checked | Result |
 | --- | --- | --- |
-| `Interface` | `invert`, `int_to_ordering`, `unsafe_compare`, `Ordering.less_than`, `greater_than`, `less_than_or_equal`, `greater_than_or_equal` | Equivalent. ReScript polymorphic variant tags use `#tag`; branch ordering and comparison semantics match. |
+| `Interface` | `invert`, `int_to_ordering`, `unsafe_compare`, `Ordering.less_than`, `greater_than`, `less_than_or_equal`, `greater_than_or_equal` | `unsafe_compare` retains its comparison rule, but cross-constructor `Result` ordering differs because of compiler representation. See [the accepted parity difference](parity-2026-11-30/REPORT.md#p1-generic-result-ordering-reverses). |
 | `Function` | `flip`, `const`, `Functor.map`, `Apply.apply`, `Semigroupoid.compose`, `Category.id`, `Invariant.imap`, `Profunctor.dimap`, `Contravariant.cmap`, `Bicontravariant.bicmap`, infix composition | Equivalent. Curried OCaml functions were translated to explicit uncurried ReScript wrappers that return functions where the original returned functions. |
 | `Infix` | all exported operators: `<:>`, `<$>`, `<@>`, `<*>`, `>>=`, `=<<`, `>=>`, `<=<`, `<|>`, `<.`, `>.`, `=|=`, order operators, numeric operators, extend/bifunctor/lattice operators | Equivalent. `=<<` keeps original semantic order: function first, monadic value second, implemented through `flat_map(monadic, function)`. |
 | `PPX_Let` | `return`, `bind`, `map`, `both`, `Open_on_rhs.return` from `Make` | Equivalent. Verified source-level against original and ported the four original async order tests. |

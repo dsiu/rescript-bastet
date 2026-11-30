@@ -41,6 +41,29 @@ module TestArray = Test.Array(
 
 describe("Array", () => MochaI.run(TestArray.suites))
 
+@val external own_keys: array<'a> => array<string> = "Object.keys"
+
+describe("Array.Functor.map", () => {
+  it("matches ReScript Array.map for holes and explicit undefined values", () => {
+    let xs: array<option<int>> = %raw(`[, undefined, 2, ,]`)
+    let observe = map => {
+      let calls = []
+      let result = map(value => {
+        calls->Stdlib_Array.push(value)
+        switch value {
+        | Some(n) => n * 2
+        | None => 99
+        }
+      }, xs)
+      (calls, own_keys(result), Stdlib_Array.length(result), result)
+    }
+
+    let expected = observe((fn, array) => Stdlib_Array.map(array, fn))
+    let actual = observe(Array.Functor.map)
+    to_be(expected, expect(actual), ...)
+  })
+})
+
 describe("Array.zip_with checked reads", () => {
   it("raises before another callback when the left input shrinks", () => {
     let xs = [1, 2]

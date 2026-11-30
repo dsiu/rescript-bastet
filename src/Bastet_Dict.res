@@ -5,32 +5,15 @@ module Infix = Bastet_Infix
 
 let \"<." = Function.Infix.\"<."
 
-%%raw(`
-globalThis.bastet_dict_fold_left = function(f, initial, a) {
-  return Object.keys(a).reduce(function(acc, key) {
-    return f(acc, a[key])
-  }, initial)
-};
+let fold_left_keys = (f, initial, dict) =>
+  dict
+  ->Dict.keysToArray
+  ->Array.reduce(initial, (acc, key) => f(acc, key, Dict.getUnsafe(dict, key)))
 
-globalThis.bastet_dict_fold_left_keys = function(f, initial, a) {
-  return Object.keys(a).reduce(function(acc, key) {
-    return f(acc, key, a[key])
-  }, initial)
-};
+let fold_left = (f, initial, dict) =>
+  fold_left_keys((acc, _, value) => f(acc, value), initial, dict)
 
-globalThis.bastet_dict_merge = function(a, b) {
-  var obj = {}
-  for (var key in b) obj[key] = b[key]
-  for (var key in a) obj[key] = a[key]
-  return obj
-};
-`)
-
-@val external fold_left: (('a, 'b) => 'a, 'a, dict<'b>) => 'a = "bastet_dict_fold_left"
-
-@val external fold_left_keys: (('a, string, 'b) => 'a, 'a, dict<'b>) => 'a = "bastet_dict_fold_left_keys"
-
-@val external merge: (dict<'a>, dict<'a>) => dict<'a> = "bastet_dict_merge"
+let merge = (left, right) => right->Dict.copy->Dict.assign(left)
 
 external unsafe_from_object: 'a => dict<'b> = "%identity"
 
