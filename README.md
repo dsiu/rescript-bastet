@@ -49,6 +49,12 @@ earlier.
 compare equal, including under `Bastet.Date.Eq`. Valid dates still compare
 by their timestamps.
 
+### Promise application
+
+`Bastet.Promise.Apply.apply` observes both input promises immediately. It
+applies the function after both fulfill, or rejects on the first input
+rejection without waiting for the other input.
+
 ### `ppx_let` in ReScript v12
 
 `Bastet.PPX_Let.Make` exposes `Let_syntax.bind`, `map`, and `both` for direct

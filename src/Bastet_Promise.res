@@ -15,8 +15,10 @@ module Functor: FUNCTOR with type t<'a> = promise<'a> = {
 module Apply: APPLY with type t<'a> = promise<'a> = {
   include Functor
 
-  let apply = (f, a) =>
-    Promise.then(f, f' => Promise.then(a, a' => Promise.resolve(f'(a'))))
+  let apply = async (f, a) => {
+    let (fn, value) = await Promise.all2((f, a))
+    fn(value)
+  }
 }
 
 module Applicative: APPLICATIVE with type t<'a> = promise<'a> = {

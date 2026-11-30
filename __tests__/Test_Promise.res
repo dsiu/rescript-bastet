@@ -28,6 +28,8 @@ module ComparePromise = {
 
 exception TestRejection
 
+@val external after_microtasks: (unit => unit) => unit = "setImmediate"
+
 describe("Promise", () => {
   let promise = Stdlib_Promise.resolve
 
@@ -50,6 +52,34 @@ describe("Promise", () => {
     let applied = saw_rejection(Promise.Apply.apply(Stdlib_Promise.resolve(f), input.promise))
     input.reject(TestRejection)
     to_be((true, true, 0), expect((await mapped, await applied, calls.contents)), ...)
+  })
+
+  RescriptMocha.Promise_.it("rejects when either operand fails while the other is pending", async () => {
+    let check = async reject_argument => {
+      let fn = Stdlib_Promise.withResolvers()
+      let argument = Stdlib_Promise.withResolvers()
+      // Observe the source separately so a failure in Apply fails the assertion, not the runner.
+      argument.promise->Stdlib_Promise.catch(_ => Stdlib_Promise.resolve(0))->ignore
+      let result = Promise.Apply.apply(fn.promise, argument.promise)
+      let outcome = async () => {
+        try {
+          let _ = await result
+          #fulfilled
+        } catch {
+        | TestRejection => #rejected
+        }
+      }
+      let next_turn = Stdlib_Promise.make((resolve, _) =>
+        after_microtasks(() => resolve(#pending))
+      )
+      if reject_argument {
+        argument.reject(TestRejection)
+      } else {
+        fn.reject(TestRejection)
+      }
+      await Stdlib_Promise.race([outcome(), next_turn])
+    }
+    to_be((#rejected, #rejected), expect((await check(true), await check(false))), ...)
   })
 
   describe("Functor", () => {
