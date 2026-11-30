@@ -561,8 +561,11 @@ module Compare = {
   }
 
   module Comonad = (C: COMONAD, E: EQ1 with type t<'a> = C.t<'a>) => {
+    let identity_with: (('b, 'b) => bool, C.t<'a> => 'b, C.t<'a>) => bool = (eq, f, a) =>
+      E.eq(C.extend(C.extract, a), a) && eq(C.extract(C.extend(f, a)), f(a))
+
     let identity: (C.t<'a> => 'a, C.t<'a>) => bool = (f, a) =>
-      E.eq(C.extend(C.extract, a), a) && E.eq(C.extract(C.extend(f, a)), f(a))
+      identity_with(E.eq, f, a)
   }
 
   module Bifunctor = (B: BIFUNCTOR, E: EQ2 with type t<'a, 'b> = B.t<'a, 'b>) => {

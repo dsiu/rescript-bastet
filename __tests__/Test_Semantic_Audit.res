@@ -272,6 +272,28 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Comonad", () => {
+    it("should check identity with a plain payload and preserve its context", () => {
+      module WithContext = {
+        type t<'a> = ('a, int)
+        let extract = ((a, _)) => a
+        let map = (f, (a, context)) => (f(a), context)
+        let extend = (f, ((_, context) as value)) => (f(value), context)
+      }
+      module DropContext = {
+        include WithContext
+        let extend = (f, value) => (f(value), 0)
+      }
+      module Good = Verify.Comonad(WithContext)
+      module Bad = Verify.Comonad(DropContext)
+      let render = ((a, context)) => Stdlib_Int.toString(a + context)
+      to_be((true, false), expect((
+        Good.identity_with((a, b) => a == b, render, (2, 3)),
+        Bad.identity_with((a, b) => a == b, render, (2, 3)),
+      )), ...)
+    })
+  })
+
   describe("Verify Alternative", () => {
     it("should reject an empty function context that returns the argument's error", () => {
       module Alt = Result.Alt(StringType)
