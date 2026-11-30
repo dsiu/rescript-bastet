@@ -1,3 +1,5 @@
+module Stdlib_Int = Int
+
 open! Bastet
 
 open RescriptMocha.Mocha
@@ -8,10 +10,15 @@ module ArbitraryInt: Test.ARBITRARY with type t = int and type arbitrary<'a> = a
 
   type arbitrary<'a> = arbitrary<'a>
 
-  /* These bounds ensure that there are no arithmetic overflows */
-  let make = arb_int(
-    Math.Int.pow(Int.Bounded.bottom, ~exp=1 / 4),
-    Math.Int.pow(Int.Bounded.top, ~exp=1 / 4),
+  // The fourth root keeps products of up to four generated values in range.
+  let bound = Int.Bounded.top->Stdlib_Int.toFloat->Math.sqrt->Math.sqrt->Stdlib_Int.fromFloat
+
+  // The Euclidean degree law exercised by this suite assumes nonzero factors.
+  let make = smap(
+    value => value < 0 ? value : value + 1,
+    value => value < 0 ? value : value - 1,
+    ~newShow=Stdlib_Int.toString(_),
+    arb_int(-bound, bound - 1),
   )
 }
 
