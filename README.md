@@ -15,9 +15,9 @@ In the ReScript v12 port, `Bastet.Array.Functor.map` follows ReScript's `Array.m
 For sparse JavaScript arrays, it skips holes and preserves them in the result,
 like the original `JsArray.map`. The original core `Array.map` visited those slots.
 
-`Bastet.Dict.merge(left, right)` uses ReScript's `Dict.copy` and `Dict.assign`.
-It returns a fresh dictionary of own enumerable entries, with `left` winning on
-duplicate keys. Inherited enumerable properties are not copied.
+`Bastet.Dict.merge(left, right)` returns a fresh dictionary of own enumerable
+string keys, with `left` winning on duplicate keys. Like map and folds, it
+ignores inherited properties and symbol keys.
 
 `Bastet.Dict.Traversable` returns a fresh dictionary for each result of a
 branching applicative, such as `Bastet.List.Applicative`. Unlike upstream Bastet,

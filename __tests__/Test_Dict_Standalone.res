@@ -16,6 +16,15 @@ describe("Standalone Dict helpers", () => {
     to_be(expected, expect((Dict.toArray(merged), Dict.toArray(left), Dict.toArray(right))), ...)
   })
 
+  it("ignores enumerable symbol keys in merge and Alt", () => {
+    let left: dict<int> = %raw(`({left: 1, [Symbol("left")]: 2})`)
+    let right: dict<int> = %raw(`({right: 3, [Symbol("right")]: 4})`)
+    let symbol_count: dict<int> => int = %raw(`dict => Object.getOwnPropertySymbols(dict).length`)
+    let merged = Bastet.Dict.merge(left, right)
+    let alternate = Bastet.Dict.Alt.alt(left, right)
+    to_be((0, 0), expect((symbol_count(merged), symbol_count(alternate))), ...)
+  })
+
   it("folds only own values in enumeration order", () => {
     let input: dict<int> = %raw(`Object.assign(Object.create({inherited: 4}), {first: 1, second: 2})`)
     let values = Bastet.Dict.fold_left((acc, value) => acc * 10 + value, 0, input)

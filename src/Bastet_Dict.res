@@ -13,13 +13,17 @@ let fold_left_keys = (f, initial, dict) =>
 let fold_left = (f, initial, dict) =>
   fold_left_keys((acc, _, value) => f(acc, value), initial, dict)
 
-let merge = (left, right) => right->Dict.copy->Dict.assign(left)
-
 external unsafe_from_object: 'a => dict<'b> = "%identity"
 
 let insert: (string, 'a, dict<'a>) => dict<'a> = (key, value, dict) => {
   Dict.set(dict, key, value)
   dict
+}
+
+let merge = (left, right) => {
+  let add = (dict, key, value) => insert(key, value, dict)
+  let result = fold_left_keys(add, Dict.make(), right)
+  fold_left_keys(add, result, left)
 }
 
 module type TRAVERSABLE_F = (A: APPLICATIVE) =>
