@@ -211,6 +211,42 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify reciprocal laws", () => {
+    it("should reject a Field whose reciprocal is always zero", () => {
+      module ZeroReciprocal = {
+        include Float.Field
+        let reciprocal = _ => zero
+      }
+      module Bad = Verify.Field(ZeroReciprocal)
+      module Good = Verify.Field(Float.Field)
+      to_be((false, false, true), expect((
+        Bad.non_zero_multiplicative_inverse(2.0, 0.0),
+        Bad.non_zero_multiplicative_inverse(0.0, 4.0),
+        Good.non_zero_multiplicative_inverse(2.0, 4.0),
+      )), ...)
+    })
+
+    it("should not require a reciprocal at zero under the supplied equality", () => {
+      module NormalizeZero = {
+        type t = float
+        let normalize = a => a == -99.0 ? 0.0 : a
+        let eq = (a, b) => normalize(a) == normalize(b)
+      }
+      module PartialReciprocal = {
+        include Float.Field
+        let reciprocal = a => NormalizeZero.eq(a, zero) ? zero : Float.Field.reciprocal(a)
+      }
+      module DivisionRing = Verify.Compare.Division_Ring(PartialReciprocal, NormalizeZero)
+      module Field = Verify.Compare.Field(PartialReciprocal, NormalizeZero)
+      to_be((true, true, true, true), expect((
+        DivisionRing.multiplicative_inverse(0.0),
+        DivisionRing.multiplicative_inverse(-99.0),
+        Field.non_zero_multiplicative_inverse(-99.0, 0.0),
+        Field.non_zero_multiplicative_inverse(0.0, -99.0),
+      )), ...)
+    })
+  })
+
   describe("Array", () => {
     it("should zip_with to the shorter input", () =>
       to_be([11, 22], expect(Array.zip_with((a, b) => a + b, [1, 2, 3], [10, 20])), ...)

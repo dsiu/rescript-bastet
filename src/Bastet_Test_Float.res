@@ -46,7 +46,7 @@ module Float = (
   module Commutative_Ring = M.Commutative_Ring(Float.Commutative_Ring, A)
   module Division_Ring = M.Compare.Division_Ring(Float.Division_Ring, E, A)
   module Euclidean_Ring = M.Compare.Euclidean_Ring(Float.Euclidean_Ring, E, A)
-  module Field = M.Field(Float.Field, A)
+  module Field = M.Compare.Field(Float.Field, E, A)
 
   let suites = List.flat(list{
     list{

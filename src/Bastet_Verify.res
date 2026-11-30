@@ -434,7 +434,7 @@ module Compare = {
 
     let multiplicative_inverse: R.t => bool = a => {
       open I
-      E.eq(\"|*|"(R.reciprocal(a), a), R.one)
+      E.eq(a, R.zero) || E.eq(\"|*|"(R.reciprocal(a), a), R.one)
     }
   }
 
@@ -468,7 +468,10 @@ module Compare = {
   }
 
   module Field = (F: FIELD, E: EQ with type t = F.t) => {
-    let non_zero_multiplicative_inverse: (F.t, F.t) => bool = (a, b) => E.eq(F.modulo(a, b), F.zero)
+    let non_zero_multiplicative_inverse: (F.t, F.t) => bool = {
+      module D = Division_Ring(F, E)
+      (a, b) => D.multiplicative_inverse(a) && D.multiplicative_inverse(b)
+    }
   }
 
   module Invariant = (I: INVARIANT, E: EQ1 with type t<'a> = I.t<'a>) => {

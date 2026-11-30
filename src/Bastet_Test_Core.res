@@ -247,6 +247,27 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
           },
         )
     }
+
+    module Field = (
+      F: Interface.FIELD,
+      E: Interface.EQ with type t = F.t,
+      A: ARBITRARY with type t := F.t and type arbitrary<'a> := Q.arbitrary<'a>,
+    ) => {
+      module V = Verify.Compare.Field(F, E)
+
+      let suite = name =>
+        T.suite(
+          name ++ ".Field",
+          list{
+            Q.property2(
+              ~name="should satisfy non zero multiplicative inverse",
+              A.make,
+              A.make,
+              V.non_zero_multiplicative_inverse,
+            ),
+          },
+        )
+    }
   }
 
   module Medial_Magma = (
@@ -893,20 +914,14 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
     F: Interface.FIELD,
     A: ARBITRARY with type t := F.t and type arbitrary<'a> := Q.arbitrary<'a>,
   ) => {
-    module V = Verify.Field(F)
-
-    let suite = name =>
-      T.suite(
-        name ++ ".Field",
-        list{
-          Q.property2(
-            ~name="should satisfy non zero multiplicative inverse",
-            A.make,
-            A.make,
-            V.non_zero_multiplicative_inverse,
-          ),
-        },
-      )
+    include Compare.Field(
+      F,
+      {
+        type t = F.t
+        let eq = \"=="
+      },
+      A,
+    )
   }
 
   module Invariant = (
