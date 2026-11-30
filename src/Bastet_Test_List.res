@@ -20,10 +20,10 @@ module List = (
     list{
       T.test("should do a left fold", () => {
         T.check(T.int, Bastet_List.Foldable.fold_left(\"+", 0, list{1, 2, 3, 4, 5}), 15)
-        T.check(T.int, Bastet_List.Foldable.fold_left(\"-", 10, list{3, 2, 1}), 4)
+        T.check(T.int, 321, Bastet_List.Foldable.fold_left((acc, x) => acc * 10 + x, 0, list{3, 2, 1}))
       }),
       T.test("should do a right fold", () =>
-        T.check(T.int, Bastet_List.Foldable.fold_right(\"-", 10, list{3, 2, 1}), -8)
+        T.check(T.int, 123, Bastet_List.Foldable.fold_right((x, acc) => acc * 10 + x, 0, list{3, 2, 1}))
       ),
       T.test("should do a map fold (int)", () => {
         let fold_map = Functors.ListF.Int.Additive.Fold_Map.fold_map
@@ -43,14 +43,14 @@ module List = (
   let unfoldable = T.suite(
     "List.Unfoldable",
     list{
-      T.test("should do an unfold", () => T.check(T.list(T.int), Bastet_List.Unfoldable.unfold(x =>
+      T.test("should unfold in steps of one", () => T.check(T.list(T.int), Bastet_List.Unfoldable.unfold(x =>
             if x > 5 {
               None
             } else {
               Some(x, x + 1)
             }
           , 0), list{0, 1, 2, 3, 4, 5})),
-      T.test("should do an unfold", () => T.check(T.list(T.int), Bastet_List.Unfoldable.unfold(x =>
+      T.test("should unfold in steps of five", () => T.check(T.list(T.int), Bastet_List.Unfoldable.unfold(x =>
             if x > 20 {
               None
             } else {

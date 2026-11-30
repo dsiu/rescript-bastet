@@ -13,8 +13,10 @@ module Array = (
   module Applicative = M.Applicative(Arr.Applicative, AA)
   module Monad = M.Monad(Arr.Monad, AA)
   module Alt = M.Alt(Arr.Alt, AA)
-  module Eq = M.Eq(Functors.ArrayF.Int.Eq, A)
-  module Ord = M.Ord(Functors.ArrayF.Int.Ord, A)
+  module Int_Eq = Arr.Eq(Bastet_Int.Eq)
+  module Int_Ord = Arr.Ord(Bastet_Int.Ord)
+  module Eq = M.Eq(Int_Eq, A)
+  module Ord = M.Ord(Int_Ord, A)
   module Invariant = M.Invariant(Arr.Invariant, AA)
 
   let zip_with = T.suite(
@@ -44,20 +46,20 @@ module Array = (
     list{
       T.test("should do a left fold", () => {
         T.check(T.int, Arr.Foldable.fold_left(\"+", 0, [1, 2, 3, 4, 5]), 15)
-        T.check(T.int, Arr.Foldable.fold_left(\"-", 10, [3, 2, 1]), 4)
+        T.check(T.int, 321, Arr.Foldable.fold_left((acc, x) => acc * 10 + x, 0, [3, 2, 1]))
       }),
       T.test("should do a right fold", () =>
-        T.check(T.int, Arr.Foldable.fold_right(\"-", 10, [3, 2, 1]), -8)
+        T.check(T.int, 123, Arr.Foldable.fold_right((x, acc) => acc * 10 + x, 0, [3, 2, 1]))
       ),
       T.test("should do a map fold (int)", () => {
-        let fold_map = Functors.ArrayF.Int.Additive.Fold_Map.fold_map
-        T.check(T.int, fold_map(Function.Category.id, [1, 2, 3]), 6)
+        module F = Arr.Foldable.Fold_Map(Bastet_Int.Additive.Monoid)
+        T.check(T.int, F.fold_map(Function.Category.id, [1, 2, 3]), 6)
       }),
       T.test("should do a map fold (list)", () => {
-        let fold_map = Functors.ArrayF.List.Fold_Map_Plus.fold_map
+        module F = Arr.Foldable.Fold_Map_Plus(Bastet_List.Plus)
         T.check(
           T.list(T.list(T.int)),
-          fold_map(Bastet_List.Applicative.pure, [list{1, 2, 3}, list{4, 5}]),
+          F.fold_map(Bastet_List.Applicative.pure, [list{1, 2, 3}, list{4, 5}]),
           list{list{1, 2, 3}, list{4, 5}},
         )
       }),
@@ -67,14 +69,14 @@ module Array = (
   let unfoldable = T.suite(
     "Array.Unfoldable",
     list{
-      T.test("should do an unfold", () => T.check(T.array(T.int), Arr.Unfoldable.unfold(x =>
+      T.test("should unfold in steps of one", () => T.check(T.array(T.int), Arr.Unfoldable.unfold(x =>
             if x > 5 {
               None
             } else {
               Some(x, x + 1)
             }
           , 0), [0, 1, 2, 3, 4, 5])),
-      T.test("should do an unfold", () => T.check(T.array(T.int), Arr.Unfoldable.unfold(x =>
+      T.test("should unfold in steps of five", () => T.check(T.array(T.int), Arr.Unfoldable.unfold(x =>
             if x > 20 {
               None
             } else {
@@ -85,10 +87,9 @@ module Array = (
   )
 
   let traversable = {
-    let (traverse, sequence) = {
-      open Functors.ArrayF.Option.Traversable
-      (traverse, sequence)
-    }
+    module V = Arr.Traversable(Bastet_Option.Applicative)
+    let traverse = V.traverse
+    let sequence = V.sequence
 
     T.suite(
       "Array.Traversable",
@@ -121,13 +122,18 @@ module Array = (
 
   let extend = {
     module V = Verify.Extend(Arr.Extend)
+    module Int_Fold = Arr.Foldable.Fold_Map(Bastet_Int.Additive.Monoid)
+    module Float_Fold = Arr.Foldable.Fold_Map(Bastet_Float.Additive.Monoid)
     let id = Function.Category.id
     let \"<." = Function.Infix.\"<."
-    let fold = Functors.ArrayF.Int.Additive.Fold_Map.fold_map(id, ...)
-    let fold' = Functors.ArrayF.Float.Additive.Fold_Map.fold_map(id, ...)
+    let fold = Int_Fold.fold_map(id, ...)
+    let fold' = Float_Fold.fold_map(id, ...)
     T.suite(
       "Array.Extend",
       list{
+        T.test("should extend over each suffix", () =>
+          T.check(T.array(T.int), [6, 5, 3], Arr.Extend.extend(fold, [1, 2, 3]))
+        ),
         Q.property(
           ~name="should satisfy associativity",
           AA.make_bound(Q.arbitrary_int),
@@ -136,6 +142,19 @@ module Array = (
       },
     )
   }
+
+  let comparison = T.suite(
+    "Array comparison",
+    list{
+      T.test("compares elements in arrays of the same length", () =>
+        T.check(
+          T.tuple(T.bool, T.bool),
+          (false, true),
+          (Int_Eq.eq([1, 2], [1, 3]), Int_Ord.compare([1, 2], [1, 3]) == #less_than),
+        )
+      ),
+    },
+  )
 
   let alt_order = T.suite(
     "Array.Alt.alt",
@@ -158,5 +177,5 @@ module Array = (
       Invariant.suite,
     }
     ->List.map(suite => suite("Array"))
-    ->List.concat(list{zip_with, zip, foldable, unfoldable, traversable, show, extend, alt_order})
+    ->List.concat(list{zip_with, zip, foldable, unfoldable, traversable, show, extend, alt_order, comparison})
 }
