@@ -18,16 +18,26 @@ module Monoid: MONOID with type t = Date.t = {
   let empty = Date.fromTime(0.0)
 }
 
-module Eq: EQ with type t = Date.t = {
+module Ord: ORD with type t = Date.t = {
   type t = Date.t
 
-  let eq = (a, b) => Date.getTime(a) == Date.getTime(b)
+  let compare = (a, b) => {
+    let left = Date.getTime(a)
+    let right = Date.getTime(b)
+    switch (Float.isNaN(left), Float.isNaN(right)) {
+    | (true, true) => #equal_to
+    | (true, false) => #greater_than
+    | (false, true) => #less_than
+    | (false, false) => unsafe_compare(left, right)
+    }
+  }
+
+  let eq = (a, b) => compare(a, b) == #equal_to
 }
 
-module Ord: ORD with type t = Date.t = {
-  include Eq
-
-  let compare = (a, b) => unsafe_compare(Date.getTime(a), Date.getTime(b))
+module Eq: EQ with type t = Date.t = {
+  type t = Date.t
+  let eq = Ord.eq
 }
 
 module Infix = {

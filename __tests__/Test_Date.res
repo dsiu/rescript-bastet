@@ -89,5 +89,23 @@ describe("Date", () => {
     property1("should satisfy reflexivity", arb_date, V.reflexivity)
     property2("should satisfy antisymmetry", arb_date, arb_date, V.antisymmetry)
     property3("should satisfy transitivity", arb_date, arb_date, arb_date, V.transitivity)
+
+    it("orders invalid dates last and treats distinct invalid dates as equal", () => {
+      let minimum = Stdlib_Date.fromTime(-.max_timestamp)
+      let maximum = Stdlib_Date.fromTime(max_timestamp)
+      let invalid = Stdlib_Date.fromTime(Stdlib_Float.Constants.nan)
+      let overflow = Date.Magma.append(maximum, Stdlib_Date.fromTime(1.0))
+      to_be(
+        ((#less_than, #less_than, #greater_than, #equal_to), (false, true, true), (true, true, true)),
+        expect((
+          (Date.Ord.compare(minimum, maximum), Date.Ord.compare(maximum, invalid),
+            Date.Ord.compare(invalid, maximum), Date.Ord.compare(invalid, overflow)),
+          (Date.Eq.eq(maximum, invalid), Date.Eq.eq(invalid, overflow), Date.Ord.eq(invalid, overflow)),
+          (V.reflexivity(invalid), V.antisymmetry(maximum, invalid),
+            V.transitivity(minimum, maximum, invalid)),
+        )),
+        ...
+      )
+    })
   })
 })
