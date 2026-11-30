@@ -228,10 +228,12 @@ module Compare = {
       E.eq(\"<*>"(\"<|>"(f, g), x), \"<|>"(\"<*>"(f, x), \"<*>"(g, x)))
     }
 
-    let annihalation: A.t<'a => 'b> => bool = f => {
+    let annihilation: A.t<'a> => bool = x => {
       open I
-      E.eq(\"<*>"(A.empty, f), A.empty)
+      E.eq(\"<*>"(A.empty, x), A.empty)
     }
+
+    let annihalation: A.t<'a => 'b> => bool = f => annihilation(f)
   }
 
   module Semigroupoid = (S: SEMIGROUPOID, E: EQ2 with type t<'a, 'b> = S.t<'a, 'b>) => {

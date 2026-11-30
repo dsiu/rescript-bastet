@@ -245,6 +245,29 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Alternative", () => {
+    it("should reject an empty function context that returns the argument's error", () => {
+      module Alt = Result.Alt(StringType)
+      module ConflictingErrors = {
+        include ResultStringApplicative
+        let alt = Alt.alt
+        let empty = Error("empty")
+        let apply = (f, x) =>
+          switch (f, x) {
+          | (Error(_), Error(e)) => Error(e)
+          | _ => ResultStringApplicative.apply(f, x)
+          }
+      }
+      module Bad = Verify.Alternative(ConflictingErrors)
+      module Good = Verify.Alternative(Option.Alternative)
+      to_be((true, false, true), expect((
+        Bad.annihalation(Ok(x => x + 1)),
+        Bad.annihilation(Error("other"): result<int, string>),
+        Good.annihilation(Some(2)),
+      )), ...)
+    })
+  })
+
   describe("Verify Ring", () => {
     it("should reject an additive inverse that works in only one operand order", () => {
       module OneSided = {

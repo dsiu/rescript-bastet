@@ -521,8 +521,10 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
             AA.make(Q.arbitrary_int),
             V.distributivity(A.pure(\"*"(2, ...)), A.pure(\"+"(3, ...)), ...),
           ),
-          T.test("should satisfy annihalation", () =>
-            T.check(T.bool, V.annihalation(A.pure(Int.toString(_))), true)
+          Q.property(
+            ~name="should satisfy annihilation",
+            AA.make(Q.arbitrary_int),
+            V.annihilation,
           ),
         },
       )
