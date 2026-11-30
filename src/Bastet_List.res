@@ -7,6 +7,8 @@ module type SHOW_F = (S: SHOW) => (SHOW with type t = list<S.t>)
 module type TRAVERSABLE_F = (A: APPLICATIVE) =>
 (TRAVERSABLE with type t<'a> = list<'a> and type applicative_t<'a> = A.t<'a>)
 
+let flat_map = (xs, f) => List.flat(List.map(xs, f))
+
 module Functor: FUNCTOR with type t<'a> = list<'a> = {
   type t<'a> = list<'a>
 
@@ -22,7 +24,7 @@ module Alt: ALT with type t<'a> = list<'a> = {
 module Apply: APPLY with type t<'a> = list<'a> = {
   include Functor
 
-  let apply = (fn_array, a) => List.reduce(fn_array, list{}, (acc, f) => Alt.alt(acc, map(f, a)))
+  let apply = (fns, xs) => flat_map(fns, f => map(f, xs))
 }
 
 module Applicative: APPLICATIVE with type t<'a> = list<'a> = {
@@ -34,7 +36,7 @@ module Applicative: APPLICATIVE with type t<'a> = list<'a> = {
 module Monad: MONAD with type t<'a> = list<'a> = {
   include Applicative
 
-  let flat_map = (x, f) => List.reduce(x, list{}, (acc, a) => Alt.alt(acc, f(a)))
+  let flat_map = flat_map
 }
 
 module Plus: PLUS with type t<'a> = list<'a> = {

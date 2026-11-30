@@ -43,6 +43,44 @@ describe("Array", () => MochaI.run(TestArray.suites))
 
 @val external own_keys: array<'a> => array<string> = "Object.keys"
 
+describe("Array flattening", () => {
+  it("skips source holes and snapshots each result chunk with its holes intact", () => {
+    let xs: array<int> = %raw(`[, 1, 2]`)
+    let chunk: array<int> = %raw(`[0, ,]`)
+    let calls = []
+    let actual = Array.Monad.flat_map(
+      xs,
+      x => {
+        calls->Stdlib_Array.push(x)
+        Stdlib_Array.setUnsafe(chunk, 0, x)
+        chunk
+      },
+    )
+    let expected: array<int> = %raw(`[1, , 2, ,]`)
+    to_be(
+      ([1, 2], ["0", "2"], 4, expected),
+      expect((calls, own_keys(actual), Stdlib_Array.length(actual), actual)),
+      ...
+    )
+  })
+
+  it("applies functions in function-major order without filling input holes", () => {
+    let xs: array<int> = %raw(`[1, , 2, ,]`)
+    let calls = []
+    let f = (offset, x) => {
+      calls->Stdlib_Array.push((offset, x))
+      offset + x
+    }
+    let actual = Array.Apply.apply([f(10, ...), f(20, ...)], xs)
+    let expected: array<int> = %raw(`[11, , 12, , 21, , 22, ,]`)
+    to_be(
+      ([(10, 1), (10, 2), (20, 1), (20, 2)], ["0", "2", "4", "6"], 8, expected),
+      expect((calls, own_keys(actual), Stdlib_Array.length(actual), actual)),
+      ...
+    )
+  })
+})
+
 describe("Array.Functor.map", () => {
   it("matches ReScript Array.map for holes and explicit undefined values", () => {
     let xs: array<option<int>> = %raw(`[, undefined, 2, ,]`)

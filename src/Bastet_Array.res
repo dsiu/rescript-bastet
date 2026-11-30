@@ -1,4 +1,6 @@
-module A = Bastet_ArrayF.Make({
+@set external set_length: (array<'a>, int) => unit = "length"
+
+module A = Bastet_ArrayF.MakeWithFlatMap({
   let length = Array.length
 
   let make = (length, init) => Array.make(~length, init)
@@ -11,6 +13,20 @@ module A = Bastet_ArrayF.Make({
 
   let fold_left: (('a, 'b) => 'a, 'a, array<'b>) => 'a = (fn, init, xs) =>
     Array.reduce(xs, init, fn)
+
+  let flat_map = (xs, f) =>
+    Array.reduce(xs, [], (result, x) => {
+      let chunk = Array.concat([], f(x))
+      let offset = Array.length(result)
+      let length = offset + Array.length(chunk)
+      Array.forEachWithIndex(chunk, (value, index) => {
+        Array.setUnsafe(result, offset + index, value)
+      })
+      if Array.length(result) < length {
+        set_length(result, length)
+      }
+      result
+    })
 
   let every: ('a => bool, array<'a>) => bool = (predicate, array) => Array.every(array, predicate)
 
