@@ -392,9 +392,27 @@ describe("Result", () => {
     )
   )
   describe("Bounded", () => {
-    let arb_float' = arb_float(Float.Bounded.bottom, Float.Bounded.top)
+    let bottom = Float.Bounded.bottom
+    let top = Float.Bounded.top
+    let half_span = (top -. bottom) /. 2.0
+    // Generate and shrink in a small range so jsverify cannot overflow its symmetric span.
+    let arb_bounded_float = smap(
+      sample => bottom +. (sample +. 1.0) *. half_span,
+      value => (value -. bottom) /. half_span -. 1.0,
+      ~newShow=Stdlib_Float.toString(_),
+      arb_float(-1.0, 1.0),
+    )
     module V = Verify.Bounded(Result.Bounded(Int.Bounded, Float.Bounded))
-    property1("should satisfy bounded", arb_result(arb_nat, arb_float'), V.bounded)
+    property1("should satisfy bounded", arb_result(arb_nat, arb_bounded_float), result => {
+      let in_range = switch result {
+      | Ok(_) => true
+      | Error(value) => value >= bottom && value <= top
+      }
+      in_range && V.bounded(result)
+    })
+    it("should satisfy bounded at both Float endpoints", () => {
+      to_be(true, expect(V.bounded(Error(bottom)) && V.bounded(Error(top))))
+    })
   })
   describe("Join_Semilattice", () => {
     module V = Verify.Join_Semilattice(
