@@ -245,6 +245,22 @@ describe("Semantic audit regressions", () => {
     })
   })
 
+  describe("Verify Ring", () => {
+    it("should reject an additive inverse that works in only one operand order", () => {
+      module OneSided = {
+        include Int.Ring
+        let add = (a, b) => a == 2 && b == -2 ? 1 : Int.Ring.add(a, b)
+      }
+      module Bad = Verify.Ring(OneSided)
+      module Good = Verify.Ring(Int.Ring)
+      to_be((false, false, true), expect((
+        Bad.additive_inverse(2),
+        Bad.additive_inverse(-2),
+        Good.additive_inverse(2),
+      )), ...)
+    })
+  })
+
   describe("Verify reciprocal laws", () => {
     it("should reject a Field whose reciprocal is always zero", () => {
       module ZeroReciprocal = {
