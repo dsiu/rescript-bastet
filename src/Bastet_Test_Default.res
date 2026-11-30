@@ -96,6 +96,9 @@ module Default = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
             Some(list{1, 2, 3}),
           )
         }),
+        T.test("should fail if a list element cannot be traversed", () =>
+          T.check(T.option(T.list(T.int)), None, traverse(x => x > 0 ? Some(x) : None, list{1, 0, 3}))
+        ),
       },
     )
   }

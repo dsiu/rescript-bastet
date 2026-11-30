@@ -75,18 +75,18 @@ describe("Documentation", () => {
     let even = x => mod(x, 2) == 0 ? Some(x) : None
     let parse = x => Stdlib_Int.fromString(x)
     let identity = (f, value) => compose(f, Option.Monad.pure, value) == f(value)
-    let associative = (f, g, h, value) =>
-      compose(f, compose(g, h, ...), value) == compose(compose(f, g, ...), h, value)
+    let groupings = (f, g, h, value) =>
+      (compose(f, compose(g, h, ...), value), compose(compose(f, g, ...), h, value))
     it("preserves parse identity for 123", () => to_be(true, expect(identity(parse, "123"))))
     it("preserves positive identity for 123", () => to_be(true, expect(identity(positive, 123))))
     it("preserves even identity for 123", () => to_be(true, expect(identity(even, 123))))
     it(
-      "associates parse positive even for 123",
-      () => to_be(true, expect(associative(parse, positive, even, "123"))),
+      "associates successful parse positive even for 124",
+      () => to_be((Some(124), Some(124)), expect(groupings(parse, positive, even, "124"))),
     )
     it(
       "associates parse positive even for foo",
-      () => to_be(true, expect(associative(parse, positive, even, "foo"))),
+      () => to_be((None, None), expect(groupings(parse, positive, even, "foo"))),
     )
     let convert = compose(compose(parse, positive, ...), even, ...)
     it("rejects foo", () => to_be(None, expect(convert("foo"))))

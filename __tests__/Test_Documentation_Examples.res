@@ -136,12 +136,12 @@ describe("Documentation standalone examples", () => {
       | None => b
       }
     to_be(
-      (None, true, true),
+      (None, Some(#foo), Some(#foo), Some(#foo)),
       expect((
         None,
-        append(Some(#foo), None) == Some(#foo),
-        append(None, append(Some(#foo), Some(#bar))) ==
-          append(append(None, Some(#foo)), Some(#bar)),
+        append(Some(#foo), None),
+        append(None, append(Some(#foo), Some(#bar))),
+        append(append(None, Some(#foo)), Some(#bar)),
       )),
     )
   })

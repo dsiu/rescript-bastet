@@ -71,9 +71,13 @@ module Option = (
       "Option.Traversable",
       list{
         T.test("should traverse the list", () => {
-          let positive_int = x => x >= 0 ? list{x} : list{}
+          let positive_int = x => x >= 0 ? list{x, x + 1} : list{}
 
-          T.check(T.list(T.option(T.int)), traverse(positive_int, Some(123)), list{Some(123)})
+          T.check(
+            T.list(T.option(T.int)),
+            list{Some(123), Some(124)},
+            traverse(positive_int, Some(123)),
+          )
         }),
         T.test("should sequence the list", () => {
           T.check(
