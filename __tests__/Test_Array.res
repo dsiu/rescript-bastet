@@ -46,10 +46,15 @@ describe("Array", () => MochaI.run(TestArray.suites))
 describe("Array flattening", () => {
   it("preserves sparse result lengths above the signed 32-bit limit", () => {
     let chunk: array<int> = %raw(`Object.assign([7], {length: 2 ** 31})`)
-    let actual = Array.Monad.flat_map([0], _ => chunk)
+    let actual = Array.Monad.flat_map([0, 1], x => x == 0 ? [5] : chunk)
     to_be(
-      (Stdlib_Array.length(chunk), ["0"], Some(7)),
-      expect((Stdlib_Array.length(actual), own_keys(actual), Stdlib_Array.get(actual, 0))),
+      (%raw(`2 ** 31 + 1`), ["0", "1"], Some(5), Some(7)),
+      expect((
+        Stdlib_Array.length(actual),
+        own_keys(actual),
+        Stdlib_Array.get(actual, 0),
+        Stdlib_Array.get(actual, 1),
+      )),
       ...
     )
   })

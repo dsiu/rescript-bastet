@@ -19,7 +19,9 @@ module A = Bastet_ArrayF.MakeWithFlatMap({
       let chunk = Array.concat([], f(x))
       let offset = Array.length(result)
       let chunk_length = Array.length(chunk)
-      if Int.toFloat(offset) +. Int.toFloat(chunk_length) > Int.toFloat(max_int) {
+      if offset == 0 {
+        chunk
+      } else if Int.toFloat(offset) +. Int.toFloat(chunk_length) > Int.toFloat(max_int) {
         Array.concat(result, chunk)
       } else {
         Array.forEachWithIndex(chunk, (value, index) => {
