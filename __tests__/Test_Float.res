@@ -40,21 +40,20 @@ module TestFloat = Bastet_Test.Float(
 )
 
 module ExactDivision = Bastet_Test.Make(MochaI.Test, JsVerifyI.Quickcheck)
-module ExactDivisionRing = ExactDivision.Division_Ring(
-  Bastet_Float.Division_Ring,
-  {
-    let make = smap(
-      exponent => Math.pow(2.0, ~exp=Int.toFloat(exponent)),
-      value => Int.fromFloat(Math.log2(value)),
-      ~newShow=Float.toString(_),
-      arb_int(-20, 20),
-    )
-  },
-)
+module PowerOfTwo = {
+  let make = smap(
+    exponent => Math.pow(2.0, ~exp=Int.toFloat(exponent)),
+    value => Int.fromFloat(Math.log2(value)),
+    ~newShow=Float.toString(_),
+    arb_int(-20, 20),
+  )
+}
+module ExactDivisionRing = ExactDivision.Division_Ring(Bastet_Float.Division_Ring, PowerOfTwo)
+module ExactField = ExactDivision.Field(Bastet_Float.Field, PowerOfTwo)
 
 describe("Float", () => {
   MochaI.run(TestFloat.suites)
-  MochaI.run(list{ExactDivisionRing.suite("Exact float")})
+  MochaI.run(list{ExactDivisionRing.suite("Exact float"), ExactField.suite("Exact float")})
 
   it("uses the smallest positive and largest finite float as bounds", () =>
     to_be(

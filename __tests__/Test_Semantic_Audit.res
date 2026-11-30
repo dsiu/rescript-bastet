@@ -396,6 +396,33 @@ describe("Semantic audit regressions", () => {
   })
 
   describe("Verify Alternative", () => {
+    it("detects distributivity failures hidden by singleton function contexts", () => {
+      module DropLaterFunctions = {
+        include List.Alternative
+        let apply = (fs, values) => {
+          let first_two = switch fs {
+          | list{f, g, ..._} => list{f, g}
+          | _ => fs
+          }
+          List.Alternative.apply(first_two, values)
+        }
+      }
+      module Bad = Verify.Alternative(DropLaterFunctions)
+      module Good = Verify.Alternative(List.Alternative)
+      let increment = n => n + 1
+      let double = n => n * 2
+      let decrement = n => n - 1
+      to_be(
+        (true, false, true),
+        expect((
+          Bad.distributivity(list{increment}, list{double}, list{3}),
+          Bad.distributivity(list{increment, double}, list{decrement}, list{3}),
+          Good.distributivity(list{increment, double}, list{decrement}, list{3}),
+        )),
+        ...
+      )
+    })
+
     it("should reject an empty function context that returns the argument's error", () => {
       module Alt = Result.Alt(StringType)
       module ConflictingErrors = {

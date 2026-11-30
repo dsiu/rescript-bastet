@@ -26,5 +26,7 @@ module ArbitraryListInt: Test.ARBITRARY
 }
 
 module TestList = Test.List(MochaI.Test, JsVerifyI.Quickcheck, ArbitraryListInt, ArbitraryList)
+module Suites = Test.Make(MochaI.Test, JsVerifyI.Quickcheck)
+module Alternative = Suites.Alternative(Bastet.List.Alternative, ArbitraryList)
 
-describe("List'", () => MochaI.run(TestList.suites))
+describe("List'", () => MochaI.run(list{Alternative.suite("List"), ...TestList.suites}))

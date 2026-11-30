@@ -533,10 +533,16 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
       T.suite(
         name ++ ".Alternative",
         list{
-          Q.property(
+          Q.property3(
             ~name="should satisfy distributivity",
             AA.make(Q.arbitrary_int),
-            V.distributivity(A.pure(\"*"(2, ...)), A.pure(\"+"(3, ...)), ...),
+            AA.make(Q.arbitrary_int),
+            AA.make(Q.arbitrary_int),
+            (scales, offsets, values) => V.distributivity(
+              A.map(scale => x => x * scale, scales),
+              A.map(offset => x => x + offset, offsets),
+              values,
+            ),
           ),
           Q.property(
             ~name="should satisfy annihilation",

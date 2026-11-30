@@ -219,6 +219,28 @@ describe("Functions helpers", () => {
       ...
     )
   })
+
+  it("preserves operand order in the derived infix operators", () => {
+    module A = Functions.Infix.Apply(Array.Apply)
+    module M = Functions.Infix.Monad(Option.Monad)
+    module F = Functions.Infix.Void(Array.Functor)
+    module E = Infix.Extend(Array.Extend)
+    let first = n => n > 0 ? Some(n + 1) : None
+    let second = n => Some(n * 2)
+    let count = values => Stdlib.Array.length(values)
+    to_be(
+      ([1, 1, 2, 2], ["a", "b", "a", "b"], (Some(6), Some(6), None),
+        (["x", "x"], ["y", "y"], [7, 12]), ([3, 2, 1], [])),
+      expect((
+        A.\"<*"([1, 2], ["a", "b"]),
+        A.\"*>"([1, 2], ["a", "b"]),
+        (M.\">=>"(first, second, 2), M.\"<=<"(second, first, 2), M.\"<=<"(second, first, 0)),
+        (F.\"$>"([1, 2], "x"), F.\"<$"("y", [1, 2]), F.\"<@>"([x => x + 1, x => x * 2], 6)),
+        (E.\"=>>"([1, 2, 3], count), E.\"=>>"([], count)),
+      )),
+      ...
+    )
+  })
 })
 
 describe("Functions", () =>
