@@ -17,6 +17,16 @@ let (\"<.", \">.") = {
 }
 
 describe("Function", () => {
+  it("maps reader output without using the reverse transformation", () => {
+    module I = Function.Invariant({type t = int})
+    let reverse_calls = ref(0)
+    let reader = I.imap(n => Stdlib_Int.toString(n + 1), _ => {
+      reverse_calls := reverse_calls.contents + 1
+      0
+    }, n => n * 2)
+    to_be(("7", "-3", 0), expect((reader(3), reader(-2), reverse_calls.contents)), ...)
+  })
+
   describe("Functor", () => {
     property1(
       "should satisfy identity",

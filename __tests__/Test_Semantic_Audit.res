@@ -87,6 +87,19 @@ describe("Semantic audit regressions", () => {
   )
 
   describe("Interface", () => {
+    it("distinguishes strict from inclusive ordering on less, equal, and greater pairs", () => {
+      module O = Interface.Ordering(Int.Ord)
+      let outcomes = (a, b) => (
+        O.less_than(a, b), O.less_than_or_equal(a, b),
+        O.greater_than(a, b), O.greater_than_or_equal(a, b),
+      )
+      to_be(
+        ((true, true, false, false), (false, true, false, true), (false, false, true, true)),
+        expect((outcomes(1, 2), outcomes(2, 2), outcomes(2, 1))),
+        ...
+      )
+    })
+
     it("should preserve ordering conversion and inversion", () =>
       to_be((#less_than, #greater_than, #equal_to, #less_than, #greater_than), expect((
         Interface.int_to_ordering(-1),
@@ -153,6 +166,34 @@ describe("Semantic audit regressions", () => {
         Bad.right_identity([1, 2]),
         Good.right_identity([1, 2]),
       )), ...)
+    })
+
+    describe("Verify Monad Plus", () => {
+      it("distinguishes distributive append from choice that commits before binding", () => {
+        module List_Plus = {
+          include List.Monad
+          let alt = List.Plus.alt
+          let empty = List.Plus.empty
+        }
+        module Option_Plus = {
+          include Option.Monad
+          let alt = Option.Plus.alt
+          let empty = Option.Plus.empty
+        }
+        module Z = Verify.Monad_Zero(List_Plus)
+        module L = Verify.Monad_Plus(List_Plus)
+        module O = Verify.Monad_Plus(Option_Plus)
+        to_be(
+          (true, true, true, false),
+          expect((
+            Z.annihalation(x => list{x, x + 1}),
+            L.distributivity(x => list{x, x + 1}, list{1, 2}, list{3}),
+            O.distributivity(x => Some(x + 1), Some(0), Some(2)),
+            O.distributivity(x => x > 0 ? Some(x + 1) : None, Some(0), Some(2)),
+          )),
+          ...
+        )
+      })
     })
 
     it("should reject flat_map that discards an existing writer log", () => {
@@ -271,6 +312,31 @@ describe("Semantic audit regressions", () => {
   })
 
   describe("Verify Bounded Lattice", () => {
+    it("uses supplied equality for bounded join and meet identity", () => {
+      module CanonicalBool = {
+        type t = int
+        let bottom = 0
+        let top = 1
+        let join = (a, b) => a != 0 || b != 0 ? 1 : 0
+        let meet = (a, b) => a != 0 && b != 0 ? 1 : 0
+        let eq = (a, b) => (a != 0) == (b != 0)
+      }
+      module Bad = {
+        include CanonicalBool
+        let join = (_, _) => bottom
+        let meet = (_, _) => bottom
+      }
+      module Join = Verify.Compare.Bounded_Join_Semilattice(CanonicalBool, CanonicalBool)
+      module Meet = Verify.Compare.Bounded_Meet_Semilattice(CanonicalBool, CanonicalBool)
+      module Bad_Join = Verify.Compare.Bounded_Join_Semilattice(Bad, CanonicalBool)
+      module Bad_Meet = Verify.Compare.Bounded_Meet_Semilattice(Bad, CanonicalBool)
+      to_be(
+        (true, true, false, false),
+        expect((Join.identity(2), Meet.identity(2), Bad_Join.identity(2), Bad_Meet.identity(2))),
+        ...
+      )
+    })
+
     it("should use instance equality for noncanonical lattice elements", () => {
       module CanonicalBool = {
         type t = int

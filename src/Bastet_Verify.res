@@ -355,11 +355,11 @@ module Compare = {
   }
 
   module Bounded_Join_Semilattice = (B: BOUNDED_JOIN_SEMILATTICE, E: EQ with type t = B.t) => {
-    let identity: B.t => bool = a => B.join(a, B.bottom) == a
+    let identity: B.t => bool = a => E.eq(B.join(a, B.bottom), a)
   }
 
   module Bounded_Meet_Semilattice = (B: BOUNDED_MEET_SEMILATTICE, E: EQ with type t = B.t) => {
-    let identity: B.t => bool = a => B.meet(a, B.top) == a
+    let identity: B.t => bool = a => E.eq(B.meet(a, B.top), a)
   }
 
   module Lattice = (L: LATTICE, E: EQ with type t = L.t) => {

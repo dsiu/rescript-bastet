@@ -17,6 +17,27 @@ let id = Function.Category.id
 let \"<." = Function.Infix.\"<."
 
 describe("Dict", () => {
+  it("folds own values in key order and preserves the empty identities", () => {
+    module F = Dict.Foldable
+    module M = F.Fold_Map(String.Monoid)
+    module P = F.Fold_Map_Plus(List.Plus)
+    let source: dict<string> = %raw(`Object.assign(Object.create({inherited: "hidden"}), {b: "b", a: "a"})`)
+    let empty = Stdlib_Dict.make()
+    to_be(
+      ("i>b>a", "b>a>i", "i", "ba", "", list{"b", "a"}, list{}),
+      expect((
+        F.fold_left((a, x) => a ++ ">" ++ x, "i", source),
+        F.fold_right((x, a) => x ++ ">" ++ a, "i", source),
+        F.fold_right((x, a) => x ++ ">" ++ a, "i", empty),
+        M.fold_map(Function.Category.id, source),
+        M.fold_map(Function.Category.id, empty),
+        P.fold_map(x => list{x}, source),
+        P.fold_map(x => list{x}, empty),
+      )),
+      ...
+    )
+  })
+
   describe("Functor", () => {
     it("should map only own enumerable keys", () => {
       let input: dict<int> = %raw(`Object.assign(Object.create({inherited: 2}), {own: 1})`)

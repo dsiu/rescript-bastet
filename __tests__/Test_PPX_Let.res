@@ -51,6 +51,17 @@ let bind_both = (ta, tb) => {
 }
 
 describe("PPX_Let", () => {
+  it("maps a returned value without subscribing twice", () => {
+    open PPXLet.Let_syntax
+    let subscriptions = []
+    let results = []
+    let (source, resolve) = controlled("source", subscriptions)
+    map(source, ~f=x => x * 2)(x => Stdlib_Array.push(results, x)->ignore)
+    resolve(7)
+    Open_on_rhs.return(9)(x => Stdlib_Array.push(results, x)->ignore)
+    to_be((["source"], [14, 9]), expect((subscriptions, results)), ...)
+  })
+
   it("bind subscribes to the second callback only after the first resolves", () => {
     let subscriptions = []
     let results = []

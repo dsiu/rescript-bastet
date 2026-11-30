@@ -14,6 +14,62 @@ module TupleF = Bastet_Functors.TupleF
 let \"<." = Function.Infix.\"<."
 
 describe("Tuple", () => {
+  it("preserves heterogeneous argument order when swapping, currying, and composing", () =>
+    to_be(
+      (("x", 2), "2x", "2x", (2, true)),
+      expect((
+        Tuple.swap(2, "x"),
+        Tuple.curry(((n, s)) => Int.Show.show(n) ++ s, 2, "x"),
+        Tuple.uncurry((n, s) => Int.Show.show(n) ++ s, (2, "x")),
+        Tuple.Semigroupoid.compose(("middle", true), (2, "other")),
+      )),
+      ...
+    )
+  )
+
+  it("formats both fields and applies the function for each field", () => {
+    module S = Tuple.Show(Int.Show, Bool.Show)
+    to_be(
+      ("(2, true)", ("2", true), (2, "x")),
+      expect((
+        S.show((2, true)),
+        Tuple.Biapply.biapply((Int.Show.show, s => s == "x"), (2, "x")),
+        Tuple.Biapplicative.bipure(2, "x"),
+      )),
+      ...
+    )
+  })
+
+  it("bifolds both fields with their respective callbacks", () => {
+    module F = Tuple.Bifoldable.Fold_Map(String.Monoid)
+    module P = Tuple.Bifoldable.Fold_Map_Plus(List.Plus)
+    let int = Int.Show.show
+    let text = s => "[" ++ s ++ "]"
+    to_be(
+      ("i2[x]", "2[x]i", "2[x]", list{3, 4}),
+      expect((
+        Tuple.Bifoldable.bifold_left((a, n) => a ++ int(n), (a, s) => a ++ text(s), "i", (2, "x")),
+        Tuple.Bifoldable.bifold_right((n, a) => int(n) ++ a, (s, a) => text(s) ++ a, "i", (2, "x")),
+        F.fold_map(int, text, (2, "x")),
+        P.fold_map(n => list{n + 1}, s => s == "x" ? list{4} : list{}, (2, "x")),
+      )),
+      ...
+    )
+  })
+
+  it("bisequences the Cartesian product and stops on either empty side", () => {
+    module T = Tuple.Bitraversable(List.Applicative)
+    to_be(
+      (list{(1, "a"), (1, "b"), (2, "a"), (2, "b")}, list{}, list{}),
+      expect((
+        T.bisequence((list{1, 2}, list{"a", "b"})),
+        T.bisequence((list{}, list{"a"})),
+        T.bisequence((list{1}, list{})),
+      )),
+      ...
+    )
+  })
+
   describe("Semigroup", () => {
     module S = Tuple.Semigroup(String.Semigroup, Int.Additive.Semigroup)
     module V = Verify.Semigroup(S)

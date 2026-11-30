@@ -572,6 +572,39 @@ describe("Result", () => {
     )
     property1("should satisfy involution", arb_result(arb_bool, Toggle.arb_toggle), V.involution)
   })
+
+  it("preserves payloads and tag ordering in the finite many-valued logic instances", () => {
+    module I = Result.Many_Valued_Logic.Involutive_Heyting_Algebra(
+      Bool.Involutive_Heyting_Algebra,
+      Toggle.Involutive_Heyting_Algebra,
+    )
+    module B = Result.Many_Valued_Logic.Boolean_Algebra(Bool.Boolean_Algebra, Toggle.Boolean_Algebra)
+    let values = [Error(Toggle.Off), Error(Toggle.On), Ok(false), Ok(true)]
+    let row = (eq, compare, join, meet, implies, a, b) => (
+      eq(a, b), compare(a, b), join(a, b), meet(a, b), implies(a, b),
+    )
+    let observations = values->Stdlib.Array.mapWithIndex((a, i) =>
+      values->Stdlib.Array.mapWithIndex((b, j) => {
+        let expected = (
+          (i < 2) == (j < 2),
+          i < 2 && j >= 2 ? #less_than : i >= 2 && j < 2 ? #greater_than : #equal_to,
+          Stdlib.Array.get(values, i > j ? i : j)->Stdlib.Option.getOrThrow,
+          Stdlib.Array.get(values, i < j ? i : j)->Stdlib.Option.getOrThrow,
+          Stdlib.Array.get(values, 3 - i > j ? 3 - i : j)->Stdlib.Option.getOrThrow,
+        )
+        (
+          row(I.eq, I.compare, I.join, I.meet, I.implies, a, b) == expected,
+          row(B.eq, B.compare, B.join, B.meet, B.implies, a, b) == expected,
+        )
+      })
+    )
+    to_be(
+      Stdlib.Array.make(~length=4, Stdlib.Array.make(~length=4, (true, true))),
+      expect(observations),
+      ...
+    )
+  })
+
   describe("Boolean_Algebra", () => {
     module Logic = Result.Many_Valued_Logic.Boolean_Algebra(Bool.Boolean_Algebra, Toggle.Boolean_Algebra)
     it("preserves the intended payload when negation crosses constructors", () =>
@@ -594,6 +627,118 @@ describe("Result", () => {
     )
   })
   describe("Result_Utilities", () => {
+    it("classifies both tags without interpreting their payloads", () =>
+      to_be(
+        (true, false, false, true),
+        expect((Result.is_ok(Ok(false)), Result.is_error(Ok(false)),
+          Result.is_ok(Error(true)), Result.is_error(Error(true)))),
+        ...
+      )
+    )
+
+    it("extracts matching payloads and rejects the opposite tag", () => {
+      let rejects = f =>
+        try {
+          f()->ignore
+          false
+        } catch {
+        | Invalid_argument(_) => true
+        }
+      to_be(
+        (7, "failed", true, true),
+        expect((
+          Result.Unsafe.from_ok(Ok(7)),
+          Result.Unsafe.from_error(Error("failed")),
+          rejects(() => Result.Unsafe.from_ok(Error("failed"))),
+          rejects(() => Result.Unsafe.from_error(Ok(7))),
+        )),
+        ...
+      )
+    })
+
+    it("tags every alternative and preserves left bias when the Alt is Option", () => {
+      module All = Result.Choose(List.Alt)
+      module First = Result.Choose(Option.Alt)
+      to_be(
+        (list{Ok(1), Ok(2), Error("a"), Error("b")}, Some(Ok(1)), Some(Error("a")), None),
+        expect((
+          All.choose(list{1, 2}, list{"a", "b"}),
+          First.choose(Some(1), Some("a")),
+          First.choose(None, Some("a")),
+          First.choose(None, None),
+        )),
+        ...
+      )
+    })
+
+    it("folds only Ok but bifolds the payload of either tag", () => {
+      module F = Result.Foldable({type t = string})
+      module FM = F.Fold_Map(String.Monoid)
+      module FA = F.Fold_Map_Any({
+        type t<'a> = list<'a>
+        let append = List.Alt.alt
+        let empty = list{}
+      })
+      module FP = F.Fold_Map_Plus(Option.Plus)
+      let right = (value, acc) => Int.Show.show(value) ++ acc
+      let left = (acc, value) => acc ++ Int.Show.show(value)
+      let concat = (a, b) => a ++ b
+      to_be(
+        (("i2", "i"), ("2i", "i"), ("2", ""), (list{2}, list{}), (Some(2), None),
+          ("i2", "ibad"), ("2i", "badi")),
+        expect((
+          (F.fold_left(left, "i", Ok(2)), F.fold_left(left, "i", Error("bad"))),
+          (F.fold_right(right, "i", Ok(2)), F.fold_right(right, "i", Error("bad"))),
+          (FM.fold_map(Int.Show.show, Ok(2)), FM.fold_map(Int.Show.show, Error("bad"))),
+          (FA.fold_map(x => list{x}, Ok(2)), FA.fold_map(x => list{x}, Error("bad"))),
+          (FP.fold_map(Option.Applicative.pure, Ok(2)), FP.fold_map(Option.Applicative.pure, Error("bad"))),
+          (Result.Bifoldable.bifold_left(left, concat, "i", Ok(2)),
+            Result.Bifoldable.bifold_left(left, concat, "i", Error("bad"))),
+          (Result.Bifoldable.bifold_right(right, concat, "i", Ok(2)),
+            Result.Bifoldable.bifold_right(right, concat, "i", Error("bad"))),
+        )),
+        ...
+      )
+    })
+
+    it("sequences every alternative and leaves unfocused errors intact", () => {
+      module T = Result.Traversable({type t = string}, List.Applicative)
+      module B = Result.Bitraversable(List.Applicative)
+      to_be(
+        ((list{Ok(1), Ok(2)}, list{}, list{Error("bad")}),
+          (list{Ok(1), Ok(2)}, list{Error("a"), Error("b")}, list{})),
+        expect((
+          (T.sequence(Ok(list{1, 2})), T.sequence(Ok(list{})), T.sequence(Error("bad"))),
+          (B.bisequence(Ok(list{1, 2})), B.bisequence(Error(list{"a", "b"})),
+            B.bisequence(Error(list{}))),
+        )),
+        ...
+      )
+    })
+
+    it("maps exactly the active tag into each bifold result type", () => {
+      module M = Result.Bifoldable.Fold_Map(String.Monoid)
+      module A = Result.Bifoldable.Fold_Map_Any({
+        type t<'a> = list<'a>
+        let append = List.Alt.alt
+        let empty = list{}
+      })
+      module P = Result.Bifoldable.Fold_Map_Plus(Option.Plus)
+      let render = n => "ok:" ++ Int.Show.show(n)
+      let annotate = s => "error:" ++ s
+      to_be(
+        (("ok:2", "error:bad"), (list{3}, list{0}), (Some(3), None)),
+        expect((
+          (M.fold_map(render, annotate, Ok(2)), M.fold_map(render, annotate, Error("bad"))),
+          (A.fold_map(n => list{n + 1}, _ => list{0}, Ok(2)),
+            A.fold_map(n => list{n + 1}, _ => list{0}, Error("bad"))),
+          (P.fold_map(n => Some(n + 1), _ => None, Ok(2)),
+            P.fold_map(n => Some(n + 1), _ => None, Error("bad"))),
+        )),
+        ...
+      )
+    })
+
     let errResult: Stdlib_Result.t<int, string> = Stdlib_Result.Error("ERROR")
     let okResult: Stdlib_Result.t<int, string> = Stdlib_Result.Ok(4)
     let someFloat = Some(5.0)
