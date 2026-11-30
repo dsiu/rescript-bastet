@@ -4,6 +4,8 @@ open! Bastet
 
 open RescriptMocha.Mocha
 open BsJsverify.Verify.Arbitrary
+open BsChai.Expect.Expect
+open BsChai.Expect.Combos.End
 
 module ArbitraryInt: Test.ARBITRARY with type t = int and type arbitrary<'a> = arbitrary<'a> = {
   type t = int
@@ -24,4 +26,14 @@ module ArbitraryInt: Test.ARBITRARY with type t = int and type arbitrary<'a> = a
 
 module TestInt = Test.Int(MochaI.Test, JsVerifyI.Quickcheck, ArbitraryInt)
 
-describe("Int", () => MochaI.run(TestInt.suites))
+describe("Int", () => {
+  MochaI.run(TestInt.suites)
+
+  it("uses the full ReScript int bounds", () =>
+    to_be(
+      (Stdlib_Int.Constants.minValue, Stdlib_Int.Constants.maxValue),
+      expect((Int.Bounded.bottom, Int.Bounded.top)),
+      ...
+    )
+  )
+})

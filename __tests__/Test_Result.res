@@ -393,8 +393,10 @@ describe("Result", () => {
     )
   )
   describe("Bounded", () => {
-    let bottom = Float.Bounded.bottom
-    let top = Float.Bounded.top
+    let bottom = Stdlib_Float.Constants.minValue
+    let top = Stdlib_Float.Constants.maxValue
+    let min_int = Stdlib_Int.Constants.minValue
+    let max_int = Stdlib_Int.Constants.maxValue
     let half_span = (top -. bottom) /. 2.0
     // Generate and shrink in a small range so jsverify cannot overflow its symmetric span.
     let arb_bounded_float = smap(
@@ -403,16 +405,22 @@ describe("Result", () => {
       ~newShow=Stdlib_Float.toString(_),
       arb_float(-1.0, 1.0),
     )
-    module V = Verify.Bounded(Result.Bounded(Int.Bounded, Float.Bounded))
-    property1("should satisfy bounded", arb_result(arb_nat, arb_bounded_float), result => {
+    module Bounds = Result.Bounded(Int.Bounded, Float.Bounded)
+    module V = Verify.Bounded(Bounds)
+    property1("should satisfy bounded", arb_result(arb_int(min_int, max_int), arb_bounded_float), result => {
       let in_range = switch result {
       | Ok(_) => true
       | Error(value) => value >= bottom && value <= top
       }
       in_range && V.bounded(result)
     })
-    it("should satisfy bounded at both Float endpoints", () => {
-      to_be(true, expect(V.bounded(Error(bottom)) && V.bounded(Error(top))))
+    it("should use the outer constructor endpoints and contain both payload ranges", () => {
+      to_be((Error(bottom), Ok(max_int), true), expect((
+        Bounds.bottom,
+        Bounds.top,
+        V.bounded(Error(bottom)) && V.bounded(Error(top)) &&
+        V.bounded(Ok(min_int)) && V.bounded(Ok(max_int)),
+      )), ...)
     })
   })
   describe("Join_Semilattice", () => {

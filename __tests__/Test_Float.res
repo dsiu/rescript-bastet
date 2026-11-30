@@ -42,6 +42,14 @@ module TestFloat = Bastet_Test.Float(
 describe("Float", () => {
   MochaI.run(TestFloat.suites)
 
+  it("uses the smallest positive and largest finite float as bounds", () =>
+    to_be(
+      (Float.Constants.minValue, Float.Constants.maxValue),
+      expect((Bastet_Float.Bounded.bottom, Bastet_Float.Bounded.top)),
+      ...
+    )
+  )
+
   it("checks division cancellation when distinct quotients round to the same four digits", () => {
     module V = Bastet.Verify.Compare.Quasigroup(Bastet.Float.Divisive.Quasigroup, ApproximatelyEq)
     to_be(true, expect(V.cancellative(111.47255920608163, 95.25300888991893, 95.31170915723541)))
