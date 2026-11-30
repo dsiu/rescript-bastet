@@ -300,7 +300,10 @@ module Compare = {
 
     let reflexivity: E.t => bool = a => \"<|="(a, a)
 
-    let antisymmetry: (E.t, E.t) => bool = (a, b) => !(\"<|="(a, b) && \"<|="(b, a)) || a == b
+    let antisymmetry: (E.t, E.t) => bool = (a, b) => {
+      let ab = E.compare(a, b)
+      ab == invert(E.compare(b, a)) && (ab == #equal_to) == E.eq(a, b)
+    }
 
     let transitivity: (E.t, E.t, E.t) => bool = (a, b, c) =>
       !(\"<|="(a, b) && \"<|="(b, c)) || \"<|="(a, c)
