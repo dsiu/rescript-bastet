@@ -190,6 +190,9 @@ module Compare = {
       open I
       E.eq(\">>="(M.pure(x), f), f(x)) && E.eq(\">>="(M.pure(x), M.pure), M.pure(x))
     }
+
+    @ocaml.doc(" Checks right identity on any monadic value, not just one constructed with pure. ")
+    let right_identity: M.t<'a> => bool = m => E.eq(M.flat_map(m, M.pure), m)
   }
 
   module Alt = (A: ALT, E: EQ1 with type t<'a> = A.t<'a>) => {
