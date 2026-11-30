@@ -44,6 +44,16 @@ describe("Array", () => MochaI.run(TestArray.suites))
 @val external own_keys: array<'a> => array<string> = "Object.keys"
 
 describe("Array flattening", () => {
+  it("preserves sparse result lengths above the signed 32-bit limit", () => {
+    let chunk: array<int> = %raw(`Object.assign([7], {length: 2 ** 31})`)
+    let actual = Array.Monad.flat_map([0], _ => chunk)
+    to_be(
+      (Stdlib_Array.length(chunk), ["0"], Some(7)),
+      expect((Stdlib_Array.length(actual), own_keys(actual), Stdlib_Array.get(actual, 0))),
+      ...
+    )
+  })
+
   it("skips source holes and snapshots each result chunk with its holes intact", () => {
     let xs: array<int> = %raw(`[, 1, 2]`)
     let chunk: array<int> = %raw(`[0, ,]`)

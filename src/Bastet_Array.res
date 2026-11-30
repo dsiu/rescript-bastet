@@ -18,14 +18,19 @@ module A = Bastet_ArrayF.MakeWithFlatMap({
     Array.reduce(xs, [], (result, x) => {
       let chunk = Array.concat([], f(x))
       let offset = Array.length(result)
-      let length = offset + Array.length(chunk)
-      Array.forEachWithIndex(chunk, (value, index) => {
-        Array.setUnsafe(result, offset + index, value)
-      })
-      if Array.length(result) < length {
-        set_length(result, length)
+      let chunk_length = Array.length(chunk)
+      if Int.toFloat(offset) +. Int.toFloat(chunk_length) > Int.toFloat(max_int) {
+        Array.concat(result, chunk)
+      } else {
+        Array.forEachWithIndex(chunk, (value, index) => {
+          Array.setUnsafe(result, offset + index, value)
+        })
+        let length = offset + chunk_length
+        if Array.length(result) < length {
+          set_length(result, length)
+        }
+        result
       }
-      result
     })
 
   let every: ('a => bool, array<'a>) => bool = (predicate, array) => Array.every(array, predicate)
