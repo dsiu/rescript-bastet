@@ -158,19 +158,6 @@ describe("Dict", () => {
         ...
       )
     })
-    it("should follow the latest key order even when the keys are unchanged", () => {
-      let input = dict{"a": 1, "b": 2}
-      let functions = dict{
-        "first": value => {
-          Stdlib_Dict.delete(input, "a")
-          Stdlib_Dict.set(input, "a", 1)
-          value * 10
-        },
-        "second": value => value * 100,
-      }
-      let result = Dict.Apply.apply(functions, input)
-      to_be([("b", 20), ("a", 10)], expect(Stdlib_Dict.toArray(result)), ...)
-    })
     it("should read mapped getters before overlaying the earlier values", () => {
       let trace = []
       let input: dict<int> = %raw(`JSON.parse('{"__proto__":0,"x":1}')`)

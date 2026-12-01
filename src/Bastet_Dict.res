@@ -21,17 +21,9 @@ let insert: (string, 'a, dict<'a>) => dict<'a> = (key, value, dict) => {
 }
 
 let merge = (left, right) => {
-  let result = Dict.make()
-  let copy = source => {
-    let keys = Dict.keysToArray(source)
-    for i in 0 to Array.length(keys) - 1 {
-      let key = Array.getUnsafe(keys, i)
-      Dict.set(result, key, Dict.getUnsafe(source, key))
-    }
-  }
-  copy(right)
-  copy(left)
-  result
+  let add = (dict, key, value) => insert(key, value, dict)
+  let result = fold_left_keys(add, Dict.make(), right)
+  fold_left_keys(add, result, left)
 }
 
 module type TRAVERSABLE_F = (A: APPLICATIVE) =>
@@ -52,8 +44,8 @@ module Functor: FUNCTOR with type t<'a> = dict<'a> = {
 module Apply: APPLY with type t<'a> = dict<'a> = {
   include Functor
 
-  let apply = (functions, values) =>
-    fold_left((acc, f) => merge(acc, map(f, values)), Dict.make(), functions)
+  let apply = (fn_array, a) =>
+    fold_left((acc, f) => merge(acc, map(f, a)), Obj.magic(Dict.make()), fn_array)
 }
 
 module Alt: ALT with type t<'a> = dict<'a> = {
