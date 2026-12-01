@@ -9,6 +9,7 @@
   "scripts": {
     "clean": "rescript clean",
     "build": "rescript build",
+    "bench": "rescript build && node benchmarks/collections.mjs",
     "watch": "rescript watch",
     "mocha": "mocha",
     "test": "node --stack-size=2000 ./node_modules/mocha/bin/_mocha __tests__/Test_*.res.mjs",

@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { resolve, join } from "node:path";
+import { performance } from "node:perf_hooks";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { fromArray, toArray } from "@rescript/runtime/lib/es6/Stdlib_List.js";
+
+const sampleCount = 7;
+
+async function load(src) {
+  const [array, list] = await Promise.all(
+    ["Array", "List"].map(name =>
+      import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
+    ),
+  );
+  return { array, list };
+}
+
+function workloads(size) {
+  const input = Array.from({ length: size }, (_, i) => i);
+  const listInput = fromArray(input);
+  const chunk = x => [x, x + 1, x + 2, x + 3];
+  const listChunk = x => fromArray(chunk(x));
+
+  const sparseInput = new Array(size);
+  const sparseExpected = new Array(Math.ceil(size / 4) * 8);
+  for (let i = 0; i < size; i += 4) {
+    sparseInput[i] = i;
+    sparseExpected[i * 2] = i;
+    sparseExpected[i * 2 + 7] = -i;
+  }
+  const sparseChunk = x => {
+    const result = new Array(8);
+    result[0] = x;
+    result[7] = -x;
+    return result;
+  };
+
+  const values = input.slice(0, 8);
+  const listValues = fromArray(values);
+  const functions = input.map(i => x => i * values.length + x);
+  const listFunctions = fromArray(functions);
+  const flatExpected = input.flatMap(chunk);
+  const applyExpected = Array.from({ length: size * values.length }, (_, i) => i);
+
+  return [
+    {
+      name: "Array.flat_map dense",
+      run: ({ array }) => array.Monad.flat_map(input, chunk),
+      expected: flatExpected,
+    },
+    {
+      name: "Array.flat_map sparse",
+      run: ({ array }) => array.Monad.flat_map(sparseInput, sparseChunk),
+      expected: sparseExpected,
+    },
+    {
+      name: "List.flat_map",
+      run: ({ list }) => list.Monad.flat_map(listInput, listChunk),
+      expected: flatExpected,
+      toArray,
+    },
+    {
+      name: "Array.apply",
+      run: ({ array }) => array.Apply.apply(functions, values),
+      expected: applyExpected,
+    },
+    {
+      name: "List.apply",
+      run: ({ list }) => list.Apply.apply(listFunctions, listValues),
+      expected: applyExpected,
+      toArray,
+    },
+  ];
+}
+
+function measure(run, check, iterations) {
+  let result;
+  const start = performance.now();
+  for (let i = 0; i < iterations; i++) result = run();
+  const msPerCall = (performance.now() - start) / iterations;
+  check(result);
+  return msPerCall;
+}
+
+function summarize(samples) {
+  const sorted = samples.toSorted((a, b) => a - b);
+  const format = ms => ms.toFixed(5);
+  return `${format(sorted[Math.floor(sorted.length / 2)])} [${format(sorted[0])}, ${format(sorted.at(-1))}]`;
+}
+
+const [baselinePath, ...extraArgs] = process.argv.slice(2);
+if (extraArgs.length > 0) {
+  throw new Error("Usage: yarn bench [path/to/baseline/src]");
+}
+
+const current = await load(fileURLToPath(new URL("../src/", import.meta.url)));
+const baseline = baselinePath && await load(resolve(baselinePath));
+console.log(`Node ${process.version} (${process.platform}/${process.arch})`);
+if (baseline) console.log(`Baseline: ${resolve(baselinePath)}`);
+console.log(`Milliseconds per call: median [min, max], ${sampleCount} samples`);
+console.log(`workload\tsize\tcalls/sample\tcurrent${baseline ? "\tbaseline" : ""}`);
+
+for (const [size, iterations] of [[32, 2000], [512, 200], [2048, 50]]) {
+  for (const workload of workloads(size)) {
+    const prepare = (label, modules) => {
+      const run = () => workload.run(modules);
+      const check = result => assert.deepStrictEqual(
+        workload.toArray ? workload.toArray(result) : result,
+        workload.expected,
+        `${label} ${workload.name}, size ${size}`,
+      );
+      check(run());
+      measure(run, check, iterations);
+      return () => measure(run, check, iterations);
+    };
+
+    const runCurrent = prepare("current", current);
+    const runBaseline = baseline && prepare("baseline", baseline);
+    const currentSamples = [];
+    const baselineSamples = [];
+    for (let i = 0; i < sampleCount; i++) {
+      if (runBaseline) baselineSamples.push(runBaseline());
+      currentSamples.push(runCurrent());
+    }
+
+    const row = [workload.name, size, iterations, summarize(currentSamples)];
+    if (runBaseline) row.push(summarize(baselineSamples));
+    console.log(row.join("\t"));
+  }
+}
