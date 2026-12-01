@@ -23,6 +23,12 @@ module type IMPL = {
   let slice: (~start: int, ~end_: int, array<'a>) => array<'a>
 }
 
+module type IMPL_WITH_FLAT_MAP = {
+  include IMPL
+
+  let flat_map: (array<'a>, 'a => array<'b>) => array<'b>
+}
+
 module type ARRAY = {
   let zip_with: (('a, 'b) => 'c, array<'a>, array<'b>) => array<'c>
 
@@ -199,7 +205,7 @@ module type ARRAY = {
   }
 }
 
-module Make = (A: IMPL): ARRAY => {
+module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
   let get_checked = (xs, i) => {
     if i < 0 || i >= Array.length(xs) {
       throw(Invalid_argument("index out of bounds"))
@@ -252,7 +258,7 @@ module Make = (A: IMPL): ARRAY => {
   module Apply: APPLY with type t<'a> = array<'a> = {
     include Functor
 
-    let apply = (fn_array, a) => A.fold_left((acc, f) => Alt.alt(acc, map(f, a)), [], fn_array)
+    let apply = (fn_array, a) => A.flat_map(fn_array, f => map(f, a))
   }
 
   module Applicative: APPLICATIVE with type t<'a> = array<'a> = {
@@ -264,7 +270,7 @@ module Make = (A: IMPL): ARRAY => {
   module Monad: MONAD with type t<'a> = array<'a> = {
     include Applicative
 
-    let flat_map = (x, f) => A.fold_left((acc, a) => Alt.alt(acc, f(a)), [], x)
+    let flat_map = A.flat_map
   }
 
   module Foldable: FOLDABLE with type t<'a> = array<'a> = {
@@ -412,3 +418,9 @@ module Make = (A: IMPL): ARRAY => {
     include Infix.Extend(Extend)
   }
 }
+
+module Make = (A: IMPL): ARRAY => MakeWithFlatMap({
+  include A
+
+  let flat_map = (xs, f) => A.fold_left((acc, x) => A.append(acc, f(x)), [], xs)
+})
