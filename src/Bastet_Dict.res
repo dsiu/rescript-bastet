@@ -44,8 +44,25 @@ module Functor: FUNCTOR with type t<'a> = dict<'a> = {
 module Apply: APPLY with type t<'a> = dict<'a> = {
   include Functor
 
-  let apply = (fn_array, a) =>
-    fold_left((acc, f) => merge(acc, map(f, a)), Obj.magic(Dict.make()), fn_array)
+  let apply = (functions, values) => {
+    let copy_keys = (target, source, keys) =>
+      keys->Array.forEach(key => Dict.set(target, key, Dict.getUnsafe(source, key)))
+
+    let (result, _) = fold_left(((acc, keys), f) => {
+      let mapped = map(f, values)
+      let mapped_keys = Dict.keysToArray(mapped)
+      // With the same keys in the same order, every mapped value loses to the accumulator.
+      if Array.equal(keys, mapped_keys, (a, b) => a == b) {
+        (acc, keys)
+      } else {
+        let merged = Dict.make()
+        copy_keys(merged, mapped, mapped_keys)
+        copy_keys(merged, acc, keys)
+        (merged, Dict.keysToArray(merged))
+      }
+    }, (Dict.make(), []), functions)
+    result
+  }
 }
 
 module Alt: ALT with type t<'a> = dict<'a> = {
