@@ -148,8 +148,7 @@ module Eq: EQ_F = (E: EQ) => {
   type t = list<E.t>
 
   let eq = (xs, ys) =>
-    List.length(xs) == List.length(ys) &&
-      List.reduce(List.zip(xs, ys), true, (acc, (a, b)) => acc && E.eq(a, b))
+    List.length(xs) == List.length(ys) && List.equal(xs, ys, E.eq)
 }
 
 module Show: SHOW_F = (S: SHOW) => {
