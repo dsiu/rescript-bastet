@@ -44,6 +44,16 @@ describe("Array", () => MochaI.run(TestArray.suites))
 @val external own_keys: array<'a> => array<string> = "Object.keys"
 
 describe("Array flattening", () => {
+  it("preserves order and snapshots reused chunks across batch boundaries", () => {
+    let xs = Stdlib_Array.fromInitializer(~length=1100, i => i)
+    let chunk = [0]
+    let actual = Array.Monad.flat_map(xs, x => {
+      Stdlib_Array.setUnsafe(chunk, 0, x)
+      chunk
+    })
+    to_be(xs, expect(actual), ...)
+  })
+
   it("preserves present values and trailing holes in a large later chunk", () => {
     let chunk: array<option<int>> = %raw(`Object.assign([], {
       0: undefined, 65534: 7, label: "ignored", length: 65536
@@ -71,9 +81,15 @@ describe("Array flattening", () => {
 
   it("preserves sparse result lengths above the signed 32-bit limit", () => {
     let chunk: array<int> = %raw(`Object.assign([7], {length: 2 ** 31})`)
-    let actual = Array.Monad.flat_map([0, 1], x => x == 0 ? [5] : chunk)
+    let actual = Array.Monad.flat_map([0, 1, 2], x =>
+      switch x {
+      | 0 => [5]
+      | 1 => chunk
+      | _ => [9]
+      }
+    )
     to_be(
-      (%raw(`2 ** 31 + 1`), ["0", "1"], Some(5), Some(7)),
+      (%raw(`2 ** 31 + 2`), ["0", "1", "2147483649"], Some(5), Some(7)),
       expect((
         Stdlib_Array.length(actual),
         own_keys(actual),

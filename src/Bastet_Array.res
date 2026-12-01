@@ -1,7 +1,3 @@
-@set external set_length: (array<'a>, int) => unit = "length"
-@val external own_keys: array<'a> => array<string> = "Object.keys"
-@val external index_of_key: string => int = "Number"
-
 module A = Bastet_ArrayF.MakeWithFlatMap({
   let length = Array.length
 
@@ -16,34 +12,53 @@ module A = Bastet_ArrayF.MakeWithFlatMap({
   let fold_left: (('a, 'b) => 'a, 'a, array<'b>) => 'a = (fn, init, xs) =>
     Array.reduce(xs, init, fn)
 
-  let flat_map = (xs, f) =>
-    Array.reduce(xs, [], (result, x) => {
-      let chunk = Array.concat([], f(x))
-      let offset = Array.length(result)
-      let chunk_length = Array.length(chunk)
-      if offset == 0 {
-        chunk
-      } else if Int.toFloat(offset) +. Int.toFloat(chunk_length) > Int.toFloat(max_int) {
-        Array.concat(result, chunk)
-      } else {
-        if chunk_length <= 4096 {
-          Array.forEachWithIndex(chunk, (value, index) => {
-            Array.setUnsafe(result, offset + index, value)
-          })
-        } else {
-          // Concat creates a fresh chunk whose enumerable own keys are array indices.
-          Array.forEach(own_keys(chunk), key => {
-            let index = index_of_key(key)
-            Array.setUnsafe(result, offset + index, Array.getUnsafe(chunk, index))
-          })
+  let rec concat_chunks = chunks => {
+    let batch_size = 1024
+    let count = Array.length(chunks)
+    if count <= batch_size {
+      Array.concatMany([], chunks)
+    } else {
+      // Bound the variadic call without copying the growing output prefix.
+      let batches = Array.fromInitializer(~length=(count - 1) / batch_size + 1, i => {
+        let start = i * batch_size
+        let end = start + min(batch_size, count - start)
+        Array.concatMany([], Array.slice(chunks, ~start, ~end))
+      })
+      concat_chunks(batches)
+    }
+  }
+
+  let flat_map = (xs, f) => {
+    if Array.length(xs) <= 2 {
+      Array.reduce(xs, [], (result, x) => Array.concat(result, f(x)))
+    } else {
+      let chunks = []
+      let native_result = ref(None)
+      Array.reduce(xs, 0.0, (length, x) => {
+        switch native_result.contents {
+        | Some(result) =>
+          native_result := Some(Array.concat(result, f(x)))
+          length
+        | None =>
+          // Snapshot each callback result before the next callback can change it.
+          let chunk = Array.concat([], f(x))
+          let chunk_length = Array.length(chunk)
+          let length = length +. Int.toFloat(chunk_length)
+          if length > 4294967295.0 {
+            // Let native concat handle the array length limit at this callback.
+            native_result := Some(Array.concat(concat_chunks(chunks), chunk))
+          } else if chunk_length != 0 {
+            Array.push(chunks, chunk)
+          }
+          length
         }
-        let length = offset + chunk_length
-        if Array.length(result) < length {
-          set_length(result, length)
-        }
-        result
+      })->ignore
+      switch native_result.contents {
+      | Some(result) => result
+      | None => concat_chunks(chunks)
       }
-    })
+    }
+  }
 
   let every: ('a => bool, array<'a>) => bool = (predicate, array) => Array.every(array, predicate)
 
