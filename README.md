@@ -86,6 +86,22 @@ Pass an optional revision to check a committed snapshot instead of the upstream
 working tree. The check lists changed files relative to the translation baseline
 and does not require network access.
 
+### Collection benchmarks
+
+Run `yarn bench` to measure dense Array and List `flat_map` and `apply`, and
+Array `flat_map` with holes in both the input and the returned chunks. The three
+sizes count input elements for `flat_map` and functions for `apply`. Each `apply`
+case uses eight values.
+
+To compare against another revision, build it in a separate checkout with the
+same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
+For the original collection optimization, use `e34ab1e` as the baseline.
+
+The command warms up each implementation, alternates baseline and current
+samples, and checks output values, order, and holes outside the timed interval.
+It reports the median and range in milliseconds per call over seven samples.
+These are local measurements, not CI timing assertions.
+
 ## Installation
 
 ### Bucklescript/ReasonML
