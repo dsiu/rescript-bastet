@@ -1,4 +1,6 @@
 @set external set_length: (array<'a>, int) => unit = "length"
+@val external own_keys: array<'a> => array<string> = "Object.keys"
+@val external index_of_key: string => int = "Number"
 
 module A = Bastet_ArrayF.MakeWithFlatMap({
   let length = Array.length
@@ -24,9 +26,17 @@ module A = Bastet_ArrayF.MakeWithFlatMap({
       } else if Int.toFloat(offset) +. Int.toFloat(chunk_length) > Int.toFloat(max_int) {
         Array.concat(result, chunk)
       } else {
-        Array.forEachWithIndex(chunk, (value, index) => {
-          Array.setUnsafe(result, offset + index, value)
-        })
+        if chunk_length <= 4096 {
+          Array.forEachWithIndex(chunk, (value, index) => {
+            Array.setUnsafe(result, offset + index, value)
+          })
+        } else {
+          // Concat creates a fresh chunk whose enumerable own keys are array indices.
+          Array.forEach(own_keys(chunk), key => {
+            let index = index_of_key(key)
+            Array.setUnsafe(result, offset + index, Array.getUnsafe(chunk, index))
+          })
+        }
         let length = offset + chunk_length
         if Array.length(result) < length {
           set_length(result, length)
