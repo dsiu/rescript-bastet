@@ -126,6 +126,38 @@ describe("Dict", () => {
         ...
       )
     })
+    it("should resnapshot input keys per function and keep first values in merge order", () => {
+      let input = dict{"a": 1, "b": 2}
+      let trace = []
+      let functions = dict{
+        "first": value => {
+          Stdlib_Array.push(trace, value)
+          Stdlib_Dict.delete(input, "a")
+          Stdlib_Dict.set(input, "c", 3)
+          value * 10
+        },
+        "second": value => {
+          Stdlib_Array.push(trace, value)
+          value * 100
+        },
+      }
+      let result = Dict.Apply.apply(functions, input)
+      to_be(
+        ([("b", 20), ("c", 300), ("a", 10)], [1, 2, 2, 3]),
+        expect((Stdlib_Dict.toArray(result), trace)),
+        ...
+      )
+    })
+    it("should not carry the prototype of a mapped intermediate into the result", () => {
+      let input: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"inherited":1},"own":{"x":2}}')`)
+      let result = Dict.Apply.apply(dict{"f": id}, input)
+      let has_inherited = %raw(`value => "inherited" in value`)
+      to_be(
+        (["own"], false),
+        expect((Stdlib_Dict.keysToArray(result), has_inherited(result))),
+        ...
+      )
+    })
     module V = Verify.Apply(Dict.Apply)
     property1(
       "should satisfy associative composition",

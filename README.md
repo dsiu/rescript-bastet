@@ -88,10 +88,12 @@ and does not require network access.
 
 ### Collection benchmarks
 
-Run `yarn bench` to measure dense Array and List `flat_map` and `apply`, and
-Array `flat_map` with holes in both the input and the returned chunks. The three
-sizes count input elements for `flat_map` and functions for `apply`. Each `apply`
-case uses eight values.
+Run `yarn bench` to measure Array and List `flat_map`, `apply`, and `eq`, plus
+Dict `apply`. Array `flat_map` includes a sparse case with holes in the input
+and returned chunks. Array and List `apply` use eight values per function.
+Dict `apply` reports function count × value count and varies both independently.
+The `eq` cases compare equal inputs, first, middle, and last mismatches, and
+unequal lengths. Sizes count elements in the first input.
 
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
@@ -100,6 +102,11 @@ For the original collection optimization, use `e34ab1e` as the baseline.
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.
 It reports the median and range in milliseconds per call over seven samples.
+Run `yarn bench --allocations` on Node 26 to estimate V8 heap bytes allocated
+per call instead of time. The process-wide counter includes measurement
+overhead, so small values do not establish that a workload allocates.
+It measures allocation volume, not retained heap size. The optional baseline
+path works in both modes.
 These are local measurements, not CI timing assertions.
 
 ## Installation
