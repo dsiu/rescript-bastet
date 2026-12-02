@@ -78,12 +78,12 @@ module ArrayF = {
 
   module List = {
     module Fold_Map_Plus = Array.Foldable.Fold_Map_Plus(List.Plus)
-    module Traversable = Array.Traversable(List.Applicative)
+    module Traversable = Bastet_ArrayTraversal.Make(List.Applicative)
   }
 
   module Option = {
     module Fold_Map_Plus = Array.Foldable.Fold_Map_Plus(Option.Plus)
-    module Traversable = Array.Traversable(Option.Applicative)
+    module Traversable = Bastet_ArrayTraversal.Make(Option.Applicative)
   }
 
   module Infix = {

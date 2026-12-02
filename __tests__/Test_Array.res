@@ -159,8 +159,24 @@ describe("Array.Functor.map", () => {
 })
 
 describe("Array.traverse", () => {
-  module WithOption = Array.Traversable(Option.Applicative)
-  module WithList = Array.Traversable(List.Applicative)
+  module WithOption = Functors.ArrayF.Option.Traversable
+  module WithList = Functors.ArrayF.List.Traversable
+  module WithPromise = Array.Traversable(Promise.Applicative)
+
+  RescriptMocha.Promise_.it("preserves Promise settlement order for empty and singleton inputs", async () => {
+    let empty = await Stdlib_Promise.race([
+      WithPromise.sequence([]),
+      Stdlib_Promise.resolve([99]),
+    ])
+    let value = Stdlib_Promise.resolve(1)
+    let traversal = WithPromise.sequence([value])
+    let same_depth = Promise.Apply.apply(
+      Promise.Apply.apply(Promise.Applicative.pure(_ => _ => [99]), value),
+      Stdlib_Promise.resolve([]),
+    )
+    let singleton = await Stdlib_Promise.race([traversal, same_depth])
+    to_be(([], [1]), expect((empty, singleton)), ...)
+  })
 
   it("reads sparse inputs right to left and sees newly filled indices", () => {
     let xs: array<option<int>> = %raw(`[, undefined, , 3]`)

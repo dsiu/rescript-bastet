@@ -66,29 +66,4 @@ module A = Bastet_ArrayF.MakeWithFlatMap({
     Array.slice(array, ~start, ~end=end_)
 })
 
-include (A: Bastet_ArrayF.ARRAY with module Traversable := A.Traversable)
-
-module Traversable: TRAVERSABLE_F = (Effect: Bastet_Interface.APPLICATIVE) => {
-  type t<'a> = array<'a>
-  type applicative_t<'a> = Effect.t<'a>
-
-  include (Functor: Bastet_Interface.FUNCTOR with type t<'a> := t<'a>)
-  include (Foldable: Bastet_Interface.FOLDABLE with type t<'a> := t<'a>)
-
-  let traverse = (f, xs) => {
-    let prepend = x => suffix => list{x, ...suffix}
-    let branches = Array.reduceRight(xs, Effect.pure(list{}), (suffixes, x) => {
-      let prepend_each = Effect.apply(Effect.pure(prepend), f(x))
-      Effect.apply(prepend_each, suffixes)
-    })
-    Effect.map(List.toArray, branches)
-  }
-
-  module Sequence = Bastet_Default.Sequence({
-    type t<'a> = array<'a>
-    type applicative_t<'a> = Effect.t<'a>
-    let traverse = traverse
-  })
-
-  let sequence = Sequence.sequence_default
-}
+include A

@@ -7,14 +7,14 @@ import { fromArray, toArray } from "@rescript/runtime/lib/es6/Stdlib_List.js";
 const sampleCount = 7;
 
 async function load(src) {
-  const [array, list, option] = await Promise.all(
-    ["Array", "List", "Option"].map(name =>
+  const [array, list, { ArrayF }] = await Promise.all(
+    ["Array", "List", "Functors"].map(name =>
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
   );
   const listEq = list.Eq({ eq: (a, b) => a === b });
-  const traverseOption = array.Traversable(option.Applicative).traverse;
-  const traverseList = array.Traversable(list.Applicative).traverse;
+  const traverseOption = ArrayF.Option.Traversable.traverse;
+  const traverseList = ArrayF.List.Traversable.traverse;
   return { array, list, listEq, traverseOption, traverseList };
 }
 
