@@ -176,6 +176,19 @@ describe("Dict", () => {
       let result = Dict.Apply.apply(functions, input)
       to_be(([("x", 2)], [3]), expect((Stdlib_Dict.toArray(result), trace)), ...)
     })
+    it("should follow the latest key order even when the keys are unchanged", () => {
+      let input = dict{"a": 1, "b": 2}
+      let functions = dict{
+        "first": value => {
+          Stdlib_Dict.delete(input, "a")
+          Stdlib_Dict.set(input, "a", 1)
+          value * 10
+        },
+        "second": value => value * 100,
+      }
+      let result = Dict.Apply.apply(functions, input)
+      to_be([("b", 20), ("a", 10)], expect(Stdlib_Dict.toArray(result)), ...)
+    })
     module V = Verify.Apply(Dict.Apply)
     property1(
       "should satisfy associative composition",
