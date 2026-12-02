@@ -158,6 +158,68 @@ describe("Array.Functor.map", () => {
   })
 })
 
+describe("Array.traverse", () => {
+  module WithOption = Functors.ArrayF.Option.Traversable
+  module WithList = Functors.ArrayF.List.Traversable
+  module WithPromise = Array.Traversable(Promise.Applicative)
+
+  RescriptMocha.Promise_.it("preserves Promise settlement order for empty and singleton inputs", async () => {
+    let empty = await Stdlib_Promise.race([
+      WithPromise.sequence([]),
+      Stdlib_Promise.resolve([99]),
+    ])
+    let value = Stdlib_Promise.resolve(1)
+    let traversal = WithPromise.sequence([value])
+    let same_depth = Promise.Apply.apply(
+      Promise.Apply.apply(Promise.Applicative.pure(_ => _ => [99]), value),
+      Stdlib_Promise.resolve([]),
+    )
+    let singleton = await Stdlib_Promise.race([traversal, same_depth])
+    to_be(([], [1]), expect((empty, singleton)), ...)
+  })
+
+  it("reads sparse inputs right to left and sees newly filled indices", () => {
+    let xs: array<option<int>> = %raw(`[, undefined, , 3]`)
+    let calls = []
+    let result = WithOption.traverse(x => {
+      calls->Stdlib_Array.push(x)
+      if x == Some(3) {
+        Stdlib_Array.setUnsafe(xs, 0, Some(1))
+      }
+      Some(x)
+    }, xs)
+    to_be(
+      ([Some(3), None, Some(1)], Some([Some(1), None, Some(3)]), Some(["0", "1", "2"])),
+      expect((calls, result, Stdlib_Option.map(result, own_keys))),
+      ...
+    )
+  })
+
+  it("sequences branches in order and returns independent arrays", () => {
+    let result = WithList.sequence([list{1, 2}, list{10, 20}, list{100}])
+    let branches = Stdlib_List.toArray(result)
+    let snapshot = Stdlib_Array.map(branches, Stdlib_Array.copy)
+    Stdlib_Array.setUnsafe(Stdlib_Array.getUnsafe(branches, 0), 2, 999)
+    to_be(
+      (
+        [[1, 10, 100], [1, 20, 100], [2, 10, 100], [2, 20, 100]],
+        [[1, 10, 999], [1, 20, 100], [2, 10, 100], [2, 20, 100]],
+      ),
+      expect((snapshot, branches)),
+      ...
+    )
+  })
+
+  it("visits the remaining callbacks after an Option failure", () => {
+    let calls = []
+    let result = WithOption.traverse(x => {
+      calls->Stdlib_Array.push(x)
+      if x == 2 {None} else {Some(x)}
+    }, [1, 2, 3])
+    to_be(([3, 2, 1], None), expect((calls, result)), ...)
+  })
+})
+
 describe("Array.zip_with checked reads", () => {
   it("raises before another callback when the left input shrinks", () => {
     let xs = [1, 2]
