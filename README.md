@@ -89,13 +89,16 @@ and does not require network access.
 ### Collection benchmarks
 
 Run `yarn bench` to measure dense Array and List `flat_map` and `apply`, and
-Array `flat_map` with holes in both the input and the returned chunks. The three
-sizes count input elements for `flat_map` and functions for `apply`. Each `apply`
-case uses eight values.
+Array `flat_map` with holes in both the input and the returned chunks. The sizes
+count input elements for `flat_map` and functions for `apply`. Each `apply`
+case uses eight values. The `List.Eq` cases compare equal lists, first and last
+element mismatches, and lists whose lengths differ by one. Their sizes count
+the elements in the first list.
 
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
-For the original collection optimization, use `e34ab1e` as the baseline.
+Use `e34ab1e` as the baseline for `flat_map` and `apply`, or `69ef7d6` for
+`List.Eq`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.

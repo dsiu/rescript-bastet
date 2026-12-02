@@ -12,7 +12,8 @@ async function load(src) {
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
   );
-  return { array, list };
+  const listEq = list.Eq({ eq: (a, b) => a === b });
+  return { array, list, listEq };
 }
 
 function workloads(size) {
@@ -73,6 +74,26 @@ function workloads(size) {
   ];
 }
 
+function listEqWorkloads(size) {
+  const values = Array.from({ length: size }, (_, i) => i);
+  const input = fromArray(values);
+  const cases = [
+    ["equal", values, true],
+    ["first mismatch", values.with(0, -1), false],
+    ["last mismatch", values.with(-1, -1), false],
+    ["unequal lengths", values.slice(0, -1), false],
+  ];
+
+  return cases.map(([name, otherValues, expected]) => {
+    const other = fromArray(otherValues);
+    return {
+      name: `List.Eq ${name}`,
+      run: ({ listEq }) => listEq.eq(input, other),
+      expected,
+    };
+  });
+}
+
 function measure(run, check, iterations) {
   let result;
   const start = performance.now();
@@ -100,8 +121,15 @@ if (baseline) console.log(`Baseline: ${resolve(baselinePath)}`);
 console.log(`Milliseconds per call: median [min, max], ${sampleCount} samples`);
 console.log(`workload\tsize\tcalls/sample\tcurrent${baseline ? "\tbaseline" : ""}`);
 
-for (const [size, iterations] of [[32, 2000], [512, 200], [2048, 50]]) {
-  for (const workload of workloads(size)) {
+for (const [size, iterations, makeWorkloads] of [
+  [32, 2000, workloads],
+  [512, 200, workloads],
+  [2048, 50, workloads],
+  [32, 2000, listEqWorkloads],
+  [2048, 100, listEqWorkloads],
+  [32768, 20, listEqWorkloads],
+]) {
+  for (const workload of makeWorkloads(size)) {
     const prepare = (label, modules) => {
       const run = () => workload.run(modules);
       const check = result => assert.deepStrictEqual(
