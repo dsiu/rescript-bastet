@@ -369,8 +369,16 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
   module Eq: EQ_F = (E: EQ) => {
     type t = array<E.t>
 
-    let eq = (xs, ys) =>
-      A.length(xs) == A.length(ys) && A.every(((a, b)) => E.eq(a, b), zip(xs, ys))
+    // JS array indices can exceed ReScript's signed 32-bit int range.
+    @get_index external get_at: (t, float) => E.t = ""
+
+    let eq = (xs, ys) => {
+      let length = A.length(xs)
+      let end_index = Int.toFloat(length)
+      let rec equal_from = i =>
+        i == end_index || (E.eq(get_at(xs, i), get_at(ys, i)) && equal_from(i +. 1.0))
+      length == A.length(ys) && equal_from(0.0)
+    }
   }
 
   module Ord: ORD_F = (O: ORD) => {

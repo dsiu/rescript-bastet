@@ -12,10 +12,12 @@ async function load(src) {
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
   );
-  const listEq = list.Eq({ eq: (a, b) => a === b });
+  const equality = { eq: (a, b) => a === b };
+  const arrayEq = array.Eq(equality);
+  const listEq = list.Eq(equality);
   const traverseOption = ArrayF.Option.Traversable.traverse;
   const traverseList = ArrayF.List.Traversable.traverse;
-  return { array, list, listEq, traverseOption, traverseList, dict };
+  return { array, list, arrayEq, listEq, traverseOption, traverseList, dict };
 }
 
 function workloads(size) {
@@ -76,23 +78,22 @@ function workloads(size) {
   ];
 }
 
-function listEqWorkloads(size) {
+function equalityWorkloads(size) {
   const values = Array.from({ length: size }, (_, i) => i);
-  const input = fromArray(values);
+  const listInput = fromArray(values);
   const cases = [
-    ["equal", values, true],
+    ["equal", values.slice(), true],
     ["first mismatch", values.with(0, -1), false],
     ["last mismatch", values.with(-1, -1), false],
     ["unequal lengths", values.slice(0, -1), false],
   ];
 
-  return cases.map(([name, otherValues, expected]) => {
-    const other = fromArray(otherValues);
-    return {
-      name: `List.Eq ${name}`,
-      run: ({ listEq }) => listEq.eq(input, other),
-      expected,
-    };
+  return cases.flatMap(([name, other, expected]) => {
+    const listOther = fromArray(other);
+    return [
+      { name: `Array.Eq ${name}`, run: ({ arrayEq }) => arrayEq.eq(values, other), expected },
+      { name: `List.Eq ${name}`, run: ({ listEq }) => listEq.eq(listInput, listOther), expected },
+    ];
   });
 }
 
@@ -168,9 +169,9 @@ for (const [size, iterations, makeWorkloads] of [
   [32, 2000, workloads],
   [512, 200, workloads],
   [2048, 50, workloads],
-  [32, 2000, listEqWorkloads],
-  [2048, 100, listEqWorkloads],
-  [32768, 20, listEqWorkloads],
+  [32, 2000, equalityWorkloads],
+  [2048, 100, equalityWorkloads],
+  [32768, 20, equalityWorkloads],
   [128, 200, arrayTraversalWorkloads],
   [512, 50, arrayTraversalWorkloads],
   [2048, 5, arrayTraversalWorkloads],
