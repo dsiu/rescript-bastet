@@ -101,11 +101,15 @@ The `List` case has four two-way choices and one choice per remaining element,
 so every input size produces exactly 16 ordered results. The generic
 `Bastet.Array.Traversable` does not use this optimization.
 
+The `Dict.apply` cases vary the number of input keys independently of the
+number of functions. Every function sees the same keys, and the first
+function's results win. The size column counts input keys.
+
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
-Use `e34ab1e` as the baseline for `flat_map` and `apply`, or `69ef7d6` for
-`List.Eq`. Use `e053289` for `Array.traverse` to compare with the implementation
-before the traversal optimization.
+Use `e34ab1e` as the baseline for Array and List `flat_map` and `apply`,
+`69ef7d6` for `List.Eq`, `e053289` for `Array.traverse`, and `cd80e08` for
+`Dict.apply`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.

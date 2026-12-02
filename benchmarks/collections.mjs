@@ -7,15 +7,15 @@ import { fromArray, toArray } from "@rescript/runtime/lib/es6/Stdlib_List.js";
 const sampleCount = 7;
 
 async function load(src) {
-  const [array, list, { ArrayF }] = await Promise.all(
-    ["Array", "List", "Functors"].map(name =>
+  const [array, list, { ArrayF }, dict] = await Promise.all(
+    ["Array", "List", "Functors", "Dict"].map(name =>
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
   );
   const listEq = list.Eq({ eq: (a, b) => a === b });
   const traverseOption = ArrayF.Option.Traversable.traverse;
   const traverseList = ArrayF.List.Traversable.traverse;
-  return { array, list, listEq, traverseOption, traverseList };
+  return { array, list, listEq, traverseOption, traverseList, dict };
 }
 
 function workloads(size) {
@@ -96,6 +96,23 @@ function listEqWorkloads(size) {
   });
 }
 
+function dictApplyWorkloads(keyCount) {
+  const entries = Array.from({ length: keyCount }, (_, i) => [`key${i}`, i]);
+  const values = Object.fromEntries(entries);
+  const expected = entries.map(([key, value]) => [key, value + 1]);
+  return [1, 8, 32].map(functionCount => {
+    const functions = Object.fromEntries(
+      Array.from({ length: functionCount }, (_, i) => [`fn${i}`, value => value + i + 1]),
+    );
+    return {
+      name: `Dict.apply (functions=${functionCount})`,
+      run: ({ dict }) => dict.Apply.apply(functions, values),
+      expected,
+      toArray: Object.entries,
+    };
+  });
+}
+
 function arrayTraversalWorkloads(size) {
   const input = Array.from({ length: size }, (_, i) => i);
   const increment = x => x + 1;
@@ -157,6 +174,9 @@ for (const [size, iterations, makeWorkloads] of [
   [128, 200, arrayTraversalWorkloads],
   [512, 50, arrayTraversalWorkloads],
   [2048, 5, arrayTraversalWorkloads],
+  [32, 500, dictApplyWorkloads],
+  [512, 40, dictApplyWorkloads],
+  [2048, 10, dictApplyWorkloads],
 ]) {
   for (const workload of makeWorkloads(size)) {
     const prepare = (label, modules) => {
