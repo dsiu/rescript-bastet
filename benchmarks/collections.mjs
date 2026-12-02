@@ -7,13 +7,15 @@ import { fromArray, toArray } from "@rescript/runtime/lib/es6/Stdlib_List.js";
 const sampleCount = 7;
 
 async function load(src) {
-  const [array, list] = await Promise.all(
-    ["Array", "List"].map(name =>
+  const [array, list, option] = await Promise.all(
+    ["Array", "List", "Option"].map(name =>
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
   );
   const listEq = list.Eq({ eq: (a, b) => a === b });
-  return { array, list, listEq };
+  const traverseOption = array.Traversable(option.Applicative).traverse;
+  const traverseList = array.Traversable(list.Applicative).traverse;
+  return { array, list, listEq, traverseOption, traverseList };
 }
 
 function workloads(size) {
@@ -94,6 +96,30 @@ function listEqWorkloads(size) {
   });
 }
 
+function arrayTraversalWorkloads(size) {
+  const input = Array.from({ length: size }, (_, i) => i);
+  const increment = x => x + 1;
+  const branchBits = new Map([1, 3, 5, 7].map((n, i) => [Math.floor(size * n / 8), 3 - i]));
+  const choices = x => branchBits.has(x) ? fromArray([x + 1, -(x + 1)]) : fromArray([x + 1]);
+  const branches = Array.from({ length: 16 }, (_, mask) => input.map(x => {
+    const bit = branchBits.get(x);
+    return bit !== undefined && (mask & (1 << bit)) !== 0 ? -(x + 1) : x + 1;
+  }));
+  return [
+    {
+      name: "Array.traverse Option",
+      run: ({ traverseOption }) => traverseOption(increment, input),
+      expected: input.map(increment),
+    },
+    {
+      name: "Array.traverse List",
+      run: ({ traverseList }) => traverseList(choices, input),
+      expected: branches,
+      toArray,
+    },
+  ];
+}
+
 function measure(run, check, iterations) {
   let result;
   const start = performance.now();
@@ -128,6 +154,9 @@ for (const [size, iterations, makeWorkloads] of [
   [32, 2000, listEqWorkloads],
   [2048, 100, listEqWorkloads],
   [32768, 20, listEqWorkloads],
+  [128, 200, arrayTraversalWorkloads],
+  [512, 50, arrayTraversalWorkloads],
+  [2048, 5, arrayTraversalWorkloads],
 ]) {
   for (const workload of makeWorkloads(size)) {
     const prepare = (label, modules) => {

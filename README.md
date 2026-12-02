@@ -95,10 +95,16 @@ case uses eight values. The `List.Eq` cases compare equal lists, first and last
 element mismatches, and lists whose lengths differ by one. Their sizes count
 the elements in the first list.
 
+The `Array.traverse` cases measure a successful `Option` traversal and a `List`
+traversal with four two-way choices. The remaining elements each have one
+choice, so every input size produces exactly 16 ordered results in the `List`
+case.
+
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
 Use `e34ab1e` as the baseline for `flat_map` and `apply`, or `69ef7d6` for
-`List.Eq`.
+`List.Eq`. Use `e053289` for `Array.traverse` to compare with the implementation
+before the traversal benchmarks were added.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.
