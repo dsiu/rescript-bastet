@@ -43,6 +43,26 @@ describe("Array", () => MochaI.run(TestArray.suites))
 
 @val external own_keys: array<'a> => array<string> = "Object.keys"
 
+describe("Array.Eq", () => {
+  it("does not read elements past the first mismatch", () => {
+    let xs = [1, 2]
+    let ys: array<int> = %raw(`Object.defineProperty([9, 2], "1", {
+      get() { throw new Error("read past the first mismatch") }
+    })`)
+    module Eq = Array.Eq(Bastet.Int.Eq)
+    to_be(false, expect(Eq.eq(xs, ys)), ...)
+  })
+
+  it("compares an in-bounds hole as undefined", () => {
+    let xs: array<option<int>> = %raw(`[, 2]`)
+    module Eq = Array.Eq({
+      type t = option<int>
+      let eq = (a, b) => a == b
+    })
+    to_be((true, false), expect((Eq.eq(xs, [None, Some(2)]), Eq.eq(xs, [Some(1), Some(2)]))), ...)
+  })
+})
+
 describe("Array flattening", () => {
   it("preserves order and snapshots reused chunks across batch boundaries", () => {
     let xs = Stdlib_Array.fromInitializer(~length=1100, i => i)

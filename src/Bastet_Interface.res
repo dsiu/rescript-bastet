@@ -207,6 +207,7 @@ module type CATEGORY = {
 module type EQ = {
   type t
 
+  /** Compare values without side effects or dependence on changing external state. */
   let eq: (t, t) => bool
 }
 
