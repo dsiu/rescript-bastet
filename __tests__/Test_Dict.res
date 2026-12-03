@@ -3,6 +3,7 @@ module Stdlib_Int = Int
 module Stdlib_List = List
 module Stdlib_Dict = Dict
 module Stdlib_Array = Array
+module Stdlib_Option = Option
 
 open! Bastet
 
@@ -38,6 +39,23 @@ describe("Dict", () => {
     )
   })
 
+  it("inserts __proto__ as an own key without mutating the prototype", () => {
+    let target: dict<dict<int>> = Stdlib_Dict.make()
+    let payload = dict{"leaked": 1}
+    let output = Dict.insert("__proto__", payload, target)
+    let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
+    let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
+    to_be(
+      (true, true, false, Some(1)),
+      expect((
+        output === target,
+        has_own_proto(output),
+        has_leaked(output),
+        output->Stdlib_Dict.get("__proto__")->Stdlib_Option.flatMap(d => Stdlib_Dict.get(d, "leaked")),
+      )),
+      ...
+    )
+  })
   describe("Functor", () => {
     it("should map only own enumerable keys", () => {
       let input: dict<int> = %raw(`Object.assign(Object.create({inherited: 2}), {own: 1})`)
@@ -85,6 +103,17 @@ describe("Dict", () => {
       to_be(([("first", 10), ("second", 30)], [1, 3]), expect((
         Stdlib_Dict.toArray(output), trace,
       )), ...)
+    })
+    it("should preserve __proto__ as an own key without mutating the prototype", () => {
+      let input: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":1},"a":{"x":2}}')`)
+      let output = Dict.Functor.map(id, input)
+      let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
+      let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
+      to_be(
+        (["__proto__", "a"], true, false),
+        expect((Stdlib_Dict.keysToArray(output), has_own_proto(output), has_leaked(output))),
+        ...
+      )
     })
     module V = Verify.Functor(Dict.Functor)
     property1("should satisfy identity", arb_dict(arb_nat), V.identity)
@@ -148,17 +177,17 @@ describe("Dict", () => {
         ...
       )
     })
-    it("should not carry the prototype of a mapped intermediate into the result", () => {
+    it("should preserve __proto__ as an own key without mutating the prototype", () => {
       let input: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"inherited":1},"own":{"x":2}}')`)
       let result = Dict.Apply.apply(dict{"f": id}, input)
       let has_inherited = %raw(`value => "inherited" in value`)
       to_be(
-        (["own"], false),
+        (["__proto__", "own"], false),
         expect((Stdlib_Dict.keysToArray(result), has_inherited(result))),
         ...
       )
     })
-    it("should read mapped getters before overlaying the earlier values", () => {
+    it("should not invoke prototype setters when __proto__ maps to an object", () => {
       let trace = []
       let input: dict<int> = %raw(`JSON.parse('{"__proto__":0,"x":1}')`)
       let accessor_value: array<int> => int = %raw(`trace => ({
@@ -174,7 +203,7 @@ describe("Dict", () => {
         "second": value => value == 0 ? accessor_value(trace) : value + 2,
       }
       let result = Dict.Apply.apply(functions, input)
-      to_be(([("x", 2)], [3]), expect((Stdlib_Dict.toArray(result), trace)), ...)
+      to_be(([("__proto__", 1), ("x", 2)], []), expect((Stdlib_Dict.toArray(result), trace)), ...)
     })
     it("should follow the latest key order even when the keys are unchanged", () => {
       let input = dict{"a": 1, "b": 2}
@@ -202,6 +231,23 @@ describe("Dict", () => {
     )
   })
   describe("Alt", () => {
+    it("should preserve __proto__ as an own key with left precedence without mutating the prototype", () => {
+      let left: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":1},"a":{"x":2}}')`)
+      let right: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":9},"b":{"y":3}}')`)
+      let merged = Dict.Alt.alt(left, right)
+      let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
+      let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
+      to_be(
+        (true, false, Some(1), ["__proto__", "b", "a"]),
+        expect((
+          has_own_proto(merged),
+          has_leaked(merged),
+          merged->Stdlib_Dict.get("__proto__")->Stdlib_Option.flatMap(d => Stdlib_Dict.get(d, "leaked")),
+          Stdlib_Dict.keysToArray(merged),
+        )),
+        ...
+      )
+    })
     module V = Verify.Alt(Dict.Alt)
     property3(
       "should satisfy associativity",
@@ -218,6 +264,30 @@ describe("Dict", () => {
     )
   })
   describe("Plus", () => {
+    it("should freeze Plus.empty against accidental mutation", () => {
+      let mutates_safely = try {
+        let _ = Dict.insert("k", 1, Dict.Plus.empty)
+        false
+      } catch {
+      | _ => true
+      }
+      let proto_mutates_safely = try {
+        let _ = Dict.insert("__proto__", 1, Dict.Plus.empty)
+        false
+      } catch {
+      | _ => true
+      }
+      to_be(
+        (true, true, true, []),
+        expect((
+          Object.isFrozen(Dict.Plus.empty),
+          mutates_safely,
+          proto_mutates_safely,
+          Stdlib_Dict.keysToArray(Dict.Plus.empty),
+        )),
+        ...
+      )
+    })
     module V = Verify.Plus(Dict.Plus)
     it("should satisfy annihalation", () => to_be(true, expect(V.annihalation(Stdlib_Int.toString(_))), ...))
     property1("should satisfy identity", arb_dict(arb_nat), V.identity)
@@ -280,6 +350,17 @@ describe("Dict", () => {
         )),
         ...
       )
+    })
+    it("should preserve __proto__ as an own key without mutating the prototype", () => {
+      let input: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":1},"a":{"x":2}}')`)
+      let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
+      let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
+      let result = switch T.traverse(v => Some(v), input) {
+      | Some(output) =>
+        Some((Stdlib_Dict.keysToArray(output), has_own_proto(output), has_leaked(output)))
+      | None => None
+      }
+      to_be(Some((["__proto__", "a"], true, false)), expect(result), ...)
     })
     it(
       "should sequence the dict",

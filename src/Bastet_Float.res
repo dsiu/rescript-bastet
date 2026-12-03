@@ -6,7 +6,7 @@ open Bastet_Interface
     floating point precision issues ")
 
 let approximately_equal: (~tolerance: float, float, float) => bool = (~tolerance, a, b) =>
-  Math.abs(a -. b) <= tolerance
+  tolerance >= 0.0 && (a == b || Math.abs(a -. b) <= tolerance)
 
 module Additive = {
   module Magma: MAGMA with type t = float = {
@@ -125,13 +125,18 @@ module Divisive = {
 module Eq: EQ with type t = float = {
   type t = float
 
-  let eq = \"=="
+  let eq = (a, b) => a == b || (Float.isNaN(a) && Float.isNaN(b))
 }
 
 module Ord: ORD with type t = float = {
   include Eq
 
-  let compare = unsafe_compare
+  let compare = (a, b) =>
+    switch Float.compare(a, b) {
+    | x if x < 0.0 => #less_than
+    | x if x > 0.0 => #greater_than
+    | _ => #equal_to
+    }
 }
 
 module Bounded: BOUNDED with type t = float = {
@@ -139,7 +144,7 @@ module Bounded: BOUNDED with type t = float = {
 
   let top = Float.Constants.maxValue
 
-  and bottom = Float.Constants.minValue
+  and bottom = -.Float.Constants.maxValue
 }
 
 module Show: SHOW with type t = float = {

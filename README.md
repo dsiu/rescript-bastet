@@ -12,13 +12,16 @@ A ReasonML/OCaml library for category theory and abstract algebra.
 See [documentation][1]
 
 `Bastet.Dict.merge(left, right)` returns a fresh dictionary of own enumerable
-string keys, with `left` winning on duplicate keys. Like map and folds, it
-ignores inherited properties and symbol keys.
+string keys (including `"__proto__"` as an own data property without mutating
+prototypes), with `left` winning on duplicate keys. Like map and folds, it
+ignores inherited properties and symbol keys. `Bastet.Dict.Plus.empty` is a
+frozen empty dictionary.
 
 `Bastet.Dict.Traversable` returns a fresh dictionary for each result of a
 branching applicative, such as `Bastet.List.Applicative`. Unlike upstream Bastet,
 the v12 port does not overwrite earlier results when later branches run.
-`Bastet.Dict.insert` still mutates its input.
+`Bastet.Dict.insert` still mutates its input (preserving `"__proto__"` as an
+own data property).
 
 ### Migrate `JsArray` and `JsFloat` to ReScript v12
 
@@ -58,6 +61,24 @@ earlier.
 `Bastet.Date.Ord` orders invalid dates after valid dates. Two invalid dates
 compare equal, including under `Bastet.Date.Eq`. Valid dates still compare
 by their timestamps.
+
+### Float ordering, bounds, and approximate equality
+
+`Bastet.Float.Ord` delegates to ReScript's `Float.compare`, defining a total
+order over all IEEE-754 floats with `NaN` ordered before all non-`NaN` values
+(including `-Infinity`). Two `NaN` values compare equal under both
+`Bastet.Float.Ord` and `Bastet.Float.Eq`; `-0.0` and `+0.0` also compare equal.
+(Note: `Bastet.Date.Ord` orders invalid dates greatest.)
+
+`Bastet.Float.Bounded` brackets all finite floats with
+`bottom = -.Float.Constants.maxValue` (`-Number.MAX_VALUE`) and
+`top = Float.Constants.maxValue` (`Number.MAX_VALUE`). Non-finite floats
+(`-Infinity`, `+Infinity`, `NaN`) fall outside these finite bounds.
+
+`Bastet.Float.approximately_equal(~tolerance, a, b)` returns `false` when
+`tolerance < 0.0` or any argument is `NaN`, and returns `true` for equal
+infinities (`+Infinity` with `+Infinity`, `-Infinity` with `-Infinity`) whenever
+`tolerance >= 0.0`.
 
 ### `Int.Euclidean_Ring` 32-bit `min_int` boundary
 
