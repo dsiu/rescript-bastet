@@ -2,7 +2,7 @@
 // Formal verification runner for Bastet_List (src/Bastet_List.res -> src/Bastet_List.res.mjs).
 // Combines:
 //   1. Code-to-model sync checks on src/Bastet_List.res.mjs
-//   2. Z3 QF_SLIA checks on Alt/Plus, Eq, Foldable order, and Traversable reduceReverse order
+//   2. Z3 QF_SLIA checks on Alt/Plus, Eq, Foldable order, and Traversable reverse + singleton + cons/cons4 order
 //   3. Real-code replay on Functor, Apply, Applicative, Monad, Alternative, Foldable, Unfoldable, Traversable, Eq
 
 import { execFileSync } from "node:child_process";
@@ -76,9 +76,9 @@ const syncChecks = [
       /function Foldable_Fold_Map_Plus\(funarg\) \{\s*let D = Bastet_Default\.Fold_Map_Plus\(funarg\)\(\{\s*fold_left: fold_left,\s*fold_right: fold_right\s*\}\);\s*return \{\s*fold_map: D\.fold_map_default_right\s*\};\s*\}/,
   },
   {
-    name: "Model sync (List.Traversable.traverse uses reduceReverse applying f(acc) before x)",
+    name: "Model sync (List.Traversable.traverse reverses xs and combines singleton, cons4 batches, and cons left-to-right)",
     pattern:
-      /let traverse = \(f, xs\) => Stdlib_List\.reduceReverse\(xs, A\.pure\(\/\* \[\] \*\/0\), \(x, acc\) => \{[\s\S]*?let ap1 = I\.\$less\$star\$great\(ap, f\(acc\)\);\s*return I\.\$less\$star\$great\(ap1, x\);/,
+      /let cons = y => \(ys => \(\{\s*hd: y,\s*tl: ys\s*\}\)\);\s*let cons4 = a => \(b => \(c => \(d => \(ys => \(\{\s*hd: a,\s*tl: \{\s*hd: b,\s*tl: \{\s*hd: c,\s*tl: \{\s*hd: d,\s*tl: ys\s*\}\s*\}\s*\}\s*\}\)\)\)\)\);\s*let singleton = y => \(\{\s*hd: y,\s*tl: \/\* \[\] \*\/0\s*\}\);\s*let traverse = \(f, xs\) => \{\s*let match = Stdlib_List\.reverse\(xs\);\s*if \(match !== 0\) \{\s*let _acc = A\.map\(singleton, f\(match\.hd\)\);\s*let _ys = match\.tl;[\s\S]*?let fd = f\(d\);\s*let fc = f\(tl\.hd\);\s*let fb = f\(match\$1\.hd\);\s*let fa = f\(match\$2\.hd\);\s*let batch = A\.apply\(A\.apply\(A\.apply\(A\.map\(cons4, fa\), fb\), fc\), fd\);\s*_ys = match\$2\.tl;\s*_acc = A\.apply\(batch, acc\);[\s\S]*?_ys = tl;\s*_acc = A\.apply\(A\.map\(cons, f\(d\)\), acc\);[\s\S]*?return A\.pure\(\/\* \[\] \*\/0\);/,
   },
   {
     name: "Model sync (List.Eq checks length equality before Stdlib_List.equal)",
@@ -134,7 +134,7 @@ for (const [key, label] of [
   ["CHECK_1_ALT_PLUS_UNBOUNDED", "Z3: List.Alt & List.Plus associativity and identity (unbounded)"],
   ["CHECK_2_EQ_UNBOUNDED", "Z3: List.Eq equivalence relation (unbounded)"],
   ["CHECK_3_FOLDABLE_ORDER", "Z3: List.Foldable fold_left/fold_right order duality (non-commutative)"],
-  ["CHECK_4_TRAVERSABLE_ORDER", "Z3: List.Traversable reduceReverse preserves left-to-right element & effect order"],
+  ["CHECK_4_TRAVERSABLE_ORDER", "Z3: List.Traversable reverse + singleton + cons/cons4 preserves left-to-right element & effect order"],
   ["CHECK_5_FOLD_MAP_PLUS_EQUIV", "Z3: List.Foldable.Fold_Map_Plus right == left over List.Plus & Option.Plus"],
 ]) {
   const { status, rest } = checkStatus(key);
@@ -235,24 +235,54 @@ const ListIntEq1 = { eq: ListIntEq.eq };
   const WriterApp = Bastet_Tuple.Applicative(Bastet_String.Monoid);
   const TravWriter = Bastet_List.Traversable(WriterApp);
 
+  const xs0 = toList([]);
+  const xs1 = toList([1]);
   const xs = toList([1, 2, 3]);
+  const xs5 = toList([1, 2, 3, 4, 5]);
+  const xs6 = toList([1, 2, 3, 4, 5, 6]);
+  const optOk0 = TravOpt.traverse((x) => x * 10, xs0);
+  const optOk1 = TravOpt.traverse((x) => x * 10, xs1);
   const optOk = TravOpt.traverse((x) => x * 10, xs);
+  const optOk5 = TravOpt.traverse((x) => x * 10, xs5);
+  const optOk6 = TravOpt.traverse((x) => x * 10, xs6);
   const optNone = TravOpt.traverse((x) => (x === 2 ? undefined : x), xs);
+  const writerRes0 = TravWriter.traverse((x) => [`${x}-`, x + 10], xs0);
+  const writerRes1 = TravWriter.traverse((x) => [`${x}-`, x + 10], xs1);
   const writerRes = TravWriter.traverse((x) => [`${x}-`, x + 10], xs);
+  const writerRes5 = TravWriter.traverse((x) => [`${x}-`, x + 10], xs5);
+  const writerRes6 = TravWriter.traverse((x) => [`${x}-`, x + 10], xs6);
   const seqRes = TravWriter.sequence(Bastet_List.Functor.map((x) => [`${x}-`, x + 10], xs));
 
   if (
+    optOk0 === 0 &&
+    optOk1 !== undefined &&
+    JSON.stringify(fromList(optOk1)) === "[10]" &&
     optOk !== undefined &&
     JSON.stringify(fromList(optOk)) === "[10,20,30]" &&
+    optOk5 !== undefined &&
+    JSON.stringify(fromList(optOk5)) === "[10,20,30,40,50]" &&
+    optOk6 !== undefined &&
+    JSON.stringify(fromList(optOk6)) === "[10,20,30,40,50,60]" &&
     optNone === undefined &&
+    writerRes0[0] === "" &&
+    writerRes0[1] === 0 &&
+    writerRes1[0] === "1-" &&
+    JSON.stringify(fromList(writerRes1[1])) === "[11]" &&
     writerRes[0] === "1-2-3-" &&
     JSON.stringify(fromList(writerRes[1])) === "[11,12,13]" &&
+    writerRes5[0] === "1-2-3-4-5-" &&
+    JSON.stringify(fromList(writerRes5[1])) === "[11,12,13,14,15]" &&
+    writerRes6[0] === "1-2-3-4-5-6-" &&
+    JSON.stringify(fromList(writerRes6[1])) === "[11,12,13,14,15,16]" &&
     seqRes[0] === writerRes[0] &&
     JSON.stringify(fromList(seqRes[1])) === JSON.stringify(fromList(writerRes[1]))
   ) {
     pass("Real code: List.Traversable preserves left-to-right output and non-commutative Writer effect order");
   } else {
-    fail("Real code: List.Traversable mismatch", JSON.stringify({ optOk, optNone, writerRes, seqRes }));
+    fail(
+      "Real code: List.Traversable mismatch",
+      JSON.stringify({ optOk0, optOk1, optOk, optOk5, optOk6, optNone, writerRes0, writerRes1, writerRes, writerRes5, writerRes6, seqRes })
+    );
   }
 }
 

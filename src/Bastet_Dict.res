@@ -139,23 +139,35 @@ module Traversable: TRAVERSABLE_F = (A: APPLICATIVE) => {
 
   include (Foldable: FOLDABLE with type t<'a> := t<'a>)
 
-  module I = Infix.Apply(A)
+  let cons = y => ys => list{y, ...ys}
+  let singleton = y => list{y}
 
-  let traverse_with_index = (f, a) => {
-    open I
-    let branches = fold_left_keys(
-      (acc, k, v) => \"<*>"(\"<$>"(entries => value => list{(k, value), ...entries}, acc), f(k, v)),
-      A.pure(list{}),
-      a,
-    )
-    A.map(
-      entries => List.reduceReverse(entries, Dict.make(), (dict, (k, v)) => insert(k, v, dict)),
-      branches,
-    )
+  let build_dict = (keys, values) => {
+    let dict = Dict.make()
+    let rec fill = (i, ys) =>
+      switch ys {
+      | list{} => dict
+      | list{v, ...tl} =>
+        let _ = insert(Array.getUnsafe(keys, i), v, dict)
+        fill(i + 1, tl)
+      }
+    fill(0, values)
   }
 
-  //  let traverse = Obj.magic(\"<."(traverse_with_index, Function.const))
-  let traverse = Obj.magic((f, ta) => traverse_with_index((_, a) => f(a), ta))
+  let traverse = (f, a) => {
+    let keys = Dict.keysToArray(a)
+    let rev_fxs = Array.reduce(keys, list{}, (acc, key) =>
+      list{f(Dict.getUnsafe(a, key)), ...acc}
+    )
+    switch rev_fxs {
+    | list{} => A.map(_ => Dict.make(), A.pure())
+    | list{last, ...rest} =>
+      let branches = List.reduce(rest, A.map(singleton, last), (acc, fx) =>
+        A.apply(A.map(cons, fx), acc)
+      )
+      A.map(values => build_dict(keys, values), branches)
+    }
+  }
 
   module D = Default.Sequence({
     type rec t<'a> = dict<'a>

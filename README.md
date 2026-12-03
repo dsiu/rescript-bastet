@@ -206,11 +206,12 @@ equal inputs, first and last element mismatches, and lengths that differ by one.
 Their sizes count the elements in the first input.
 
 The `Array.traverse` cases measure `Bastet.Functors.ArrayF.Option.Traversable`
-and `Bastet.Functors.ArrayF.List.Traversable`, and the `Array.Traversable` cases
-measure generic `Bastet.Array.Traversable` with `Option.Applicative` and
-`List.Applicative`. The `Option` case succeeds. The `List` case has four two-way
-choices and one choice per remaining element, so every input size produces
-exactly 16 ordered results.
+and `Bastet.Functors.ArrayF.List.Traversable`, and the `Array.Traversable`,
+`List.Traversable`, and `Dict.Traversable` cases measure generic
+`Bastet.Array.Traversable`, `Bastet.List.Traversable`, and
+`Bastet.Dict.Traversable` with `Option.Applicative` and `List.Applicative`. The
+`Option` case succeeds. The `List` case has four two-way choices and one choice
+per remaining element, so every input size produces exactly 16 ordered results.
 
 The `Dict.apply` cases vary the number of input keys independently of the
 number of functions. Every function sees the same keys, and the first
@@ -239,8 +240,9 @@ Use `e34ab1e` as the baseline for Array and List `flat_map` and `apply`,
 `Array.Traversable`, `648038e` for `Array.Ord`, `821c659` for
 `Array.Unfoldable.unfold` and `List.Unfoldable.unfold`, `24f9e9a` for
 `Array.Fold_Map_Plus List`, `List.Fold_Map_Plus List`, and
-`Dict.Fold_Map_Plus List`, and `4571536` for `Array.Show`, `List.Show`, and
-`Functions.intercalate`.
+`Dict.Fold_Map_Plus List`, `4571536` for `Array.Show`, `List.Show`, and
+`Functions.intercalate`, and `1c2a60a` for `List.Traversable` and
+`Dict.Traversable`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.
