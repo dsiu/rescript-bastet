@@ -392,15 +392,14 @@ describe("Result", () => {
     )
   )
   describe("Bounded", () => {
-    let bottom = Stdlib_Float.Constants.minValue
     let top = Stdlib_Float.Constants.maxValue
+    let bottom = -.top
     let min_int = Stdlib_Int.Constants.minValue
     let max_int = Stdlib_Int.Constants.maxValue
-    let half_span = (top -. bottom) /. 2.0
-    // Generate and shrink in a small range so jsverify cannot overflow its symmetric span.
+    // Generate and shrink in [-1.0, 1.0] so jsverify cannot overflow its symmetric span.
     let arb_bounded_float = smap(
-      sample => bottom +. (sample +. 1.0) *. half_span,
-      value => (value -. bottom) /. half_span -. 1.0,
+      sample => sample *. top,
+      value => value /. top,
       ~newShow=Stdlib_Float.toString(_),
       arb_float(-1.0, 1.0),
     )

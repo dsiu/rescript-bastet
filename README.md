@@ -62,6 +62,24 @@ earlier.
 compare equal, including under `Bastet.Date.Eq`. Valid dates still compare
 by their timestamps.
 
+### Float ordering, bounds, and approximate equality
+
+`Bastet.Float.Ord` delegates to ReScript's `Float.compare`, defining a total
+order over all IEEE-754 floats with `NaN` ordered before all non-`NaN` values
+(including `-Infinity`). Two `NaN` values compare equal under both
+`Bastet.Float.Ord` and `Bastet.Float.Eq`; `-0.0` and `+0.0` also compare equal.
+(Note: `Bastet.Date.Ord` orders invalid dates greatest.)
+
+`Bastet.Float.Bounded` brackets all finite floats with
+`bottom = -.Float.Constants.maxValue` (`-Number.MAX_VALUE`) and
+`top = Float.Constants.maxValue` (`Number.MAX_VALUE`). Non-finite floats
+(`-Infinity`, `+Infinity`, `NaN`) fall outside these finite bounds.
+
+`Bastet.Float.approximately_equal(~tolerance, a, b)` returns `false` when
+`tolerance < 0.0` or any argument is `NaN`, and returns `true` for equal
+infinities (`+Infinity` with `+Infinity`, `-Infinity` with `-Infinity`) whenever
+`tolerance >= 0.0`.
+
 ### Equality and ordering comparators
 
 Custom `EQ.eq` and `ORD.compare` implementations must be pure. They must not
