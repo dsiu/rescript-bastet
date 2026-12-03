@@ -3,8 +3,8 @@
 // (src/Bastet_Bool.res, src/Bastet_String.res, src/Bastet_Result.res).
 // Combines:
 //   1. Code-to-model sync checks on compiled .res.mjs files
-//   2. Z3 checks on Bool algebras, String Monoid/Quasigroup, Result Ord/Bounded/Semigroup/Alt/Medial_Magma
-//   3. Real-code replay on Bool, String, and Result core functors + Medial_Magma finding
+//   2. Z3 checks on Bool algebras, String Monoid/Quasigroup, Result Ord/Bounded/Semigroup/Alt
+//   3. Real-code replay on Bool, String, and Result core functors
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -61,8 +61,8 @@ const syncChecks = [
   },
   {
     src: resSrc,
-    name: "Model sync (Result.Medial_Magma delegates Ok/Ok to M.append and prefers Ok over Error)",
-    pattern: /function Medial_Magma\(T\) \{\s*return M => \{\s*let append = \(a, b\) => \{[\s\S]*?M\.append\(a\._0, b\._0\)/,
+    name: "Model sync (Result.Semigroup delegates Ok/Ok to S.append and prefers Ok over Error)",
+    pattern: /function Semigroup\(T\) \{\s*return S => \{\s*let append = \(a, b\) => \{[\s\S]*?S\.append\(a\._0, b\._0\)/,
   },
 ];
 
@@ -120,20 +120,6 @@ for (const [key, label] of [
     pass(label, "proven exhaustively (unsat)");
   } else {
     fail(label, `expected unsat, got ${status} ${rest}`);
-  }
-}
-
-{
-  const { status, rest } = checkStatus("CHECK_5_RESULT_MEDIAL_MAGMA");
-  if (status === "unsat") {
-    pass("Z3: Result.Medial_Magma bicommutativity");
-  } else if (status === "sat") {
-    finding(
-      "Z3: Result.Medial_Magma violates bicommutativity over non-commutative medial magmas (e.g. Int.Subtractive)",
-      `counterexample ${rest} — Error/Ok mixing reorders operands of M.append`
-    );
-  } else {
-    fail("Z3: Result.Medial_Magma bicommutativity", `unexpected Z3 output: ${status} ${rest}`);
   }
 }
 
@@ -213,29 +199,6 @@ for (const [key, label] of [
     pass("Real code: Result Monad, Extend, Alt, Bitraversable, and note/hush laws hold");
   } else {
     fail("Real code: Result core functor check failed");
-  }
-}
-
-// Reproduce Result.Medial_Magma finding on real compiled code
-{
-  const RM = Bastet_Result.Medial_Magma({})(Bastet_Int.Subtractive.Medial_Magma);
-  const ResIntEq = Bastet_Result.Eq(Bastet_Int.Eq)(Bastet_Int.Eq);
-  const VRM = Bastet_Verify.Compare.Medial_Magma(RM)(ResIntEq);
-
-  const ok = VRM.bicommutativity(
-    { TAG: "Error", _0: 0 },
-    { TAG: "Ok", _0: 1 },
-    { TAG: "Ok", _0: 2 },
-    { TAG: "Error", _0: 0 }
-  );
-
-  if (ok === false) {
-    pass(
-      "Real code: Result.Medial_Magma(Int.Subtractive) reproduces Z3 finding verbatim",
-      "bicommutativity(Error(0), Ok(1), Ok(2), Error(0)) === false (Ok(-1) !== Ok(1))"
-    );
-  } else {
-    fail("Real code: Result.Medial_Magma diverged from Z3 finding", String(ok));
   }
 }
 

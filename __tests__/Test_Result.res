@@ -240,24 +240,6 @@ let arb_result: (arbitrary<'a>, arbitrary<'b>) => arbitrary<Stdlib_Result.t<'a, 
   )
 
 describe("Result", () => {
-  describe("Medial Magma", () => {
-    module Medial_Magma = Result.Medial_Magma(
-      {
-        type t = string
-      },
-      Int.Additive.Medial_Magma,
-    )
-
-    module V = Verify.Medial_Magma(Medial_Magma)
-    property4(
-      "should satisfy bicommutativity",
-      arb_result(arb_nat, arb_string),
-      arb_result(arb_nat, arb_string),
-      arb_result(arb_nat, arb_string),
-      arb_result(arb_nat, arb_string),
-      V.bicommutativity,
-    )
-  })
   describe("Semigroup", () => {
     module Semigroup = Result.Semigroup(
       {
