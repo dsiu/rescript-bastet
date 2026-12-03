@@ -132,20 +132,10 @@ module Ord: ORD with type t = float = {
   include Eq
 
   let compare = (a, b) =>
-    if a < b {
-      #less_than
-    } else if a > b {
-      #greater_than
-    } else if a == b {
-      #equal_to
-    } else if Float.isNaN(a) {
-      if Float.isNaN(b) {
-        #equal_to
-      } else {
-        #greater_than
-      }
-    } else {
-      #less_than
+    switch Float.compare(a, b) {
+    | x if x < 0.0 => #less_than
+    | x if x > 0.0 => #greater_than
+    | _ => #equal_to
     }
 }
 

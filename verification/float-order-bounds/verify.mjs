@@ -49,9 +49,9 @@ const syncChecks = [
       /function eq\(a, b\)\s*\{\s*if \(a === b\) \{\s*return true;\s*\} else if \(Number\.isNaN\(a\)\) \{\s*return Number\.isNaN\(b\);\s*\} else \{\s*return false;\s*\}\s*\}\s*let Eq = \{\s*eq:\s*eq\s*\};/,
   },
   {
-    name: "Model sync (Ord.compare defines total order with NaN greatest)",
+    name: "Model sync (Ord.compare delegates to Primitive_float.compare with NaN least)",
     pattern:
-      /function compare\(a, b\)\s*\{\s*if \(a < b\) \{\s*return "less_than";\s*\} else if \(a > b\) \{\s*return "greater_than";\s*\} else if \(a === b\) \{\s*return "equal_to";\s*\} else if \(Number\.isNaN\(a\)\) \{\s*if \(Number\.isNaN\(b\)\) \{\s*return "equal_to";\s*\} else \{\s*return "greater_than";\s*\}\s*\} else \{\s*return "less_than";\s*\}\s*\}\s*let Ord = \{\s*eq:\s*eq,\s*compare:\s*compare\s*\};/,
+      /function compare\(a, b\)\s*\{\s*let x = Primitive_float\.compare\(a, b\);\s*if \(x < 0\.0\) \{\s*return "less_than";\s*\} else if \(x > 0\.0\) \{\s*return "greater_than";\s*\} else \{\s*return "equal_to";\s*\}\s*\}\s*let Ord = \{\s*eq:\s*eq,\s*compare:\s*compare\s*\};/,
   },
   {
     name: "Model sync (Bounded top/bottom are Number.MAX_VALUE / -Number.MAX_VALUE)",
@@ -105,7 +105,7 @@ function checkStatus(key) {
 
 const mustBeUnsat = [
   ["CHECK_1_ORD_NON_NAN", "Z3: Ord + Eq total-order & consistency over all non-NaN Float64 values"],
-  ["CHECK_2_ORD_ALL_FLOATS", "Z3: Ord + Eq total-order, NaN-greatest & consistency over all Float64 (incl. NaN)"],
+  ["CHECK_2_ORD_ALL_FLOATS", "Z3: Ord + Eq total-order, NaN-least & consistency over all Float64 (incl. NaN)"],
   ["CHECK_3_BOUNDED_FINITE_ALL", "Z3: Bounded.bottom <= a <= Bounded.top over all finite Float64"],
   ["CHECK_4_BOUNDED_FINITE_POS", "Z3: Bounded.bottom <= a <= Bounded.top over all strictly positive finite Float64"],
   ["CHECK_5_APPROX_EQ_REFL_FINITE", "Z3: approximately_equal(~tolerance, a, a) for all finite Float64 and tolerance >= 0"],
@@ -159,8 +159,8 @@ const allBoundaryFloats = [
     }
   }
   if (
-    Bastet_Float.Ord.compare(Infinity, NaN) !== "less_than" ||
-    Bastet_Float.Ord.compare(NaN, Infinity) !== "greater_than" ||
+    Bastet_Float.Ord.compare(NaN, -Infinity) !== "less_than" ||
+    Bastet_Float.Ord.compare(-Infinity, NaN) !== "greater_than" ||
     Bastet_Float.Ord.compare(NaN, NaN) !== "equal_to" ||
     !Bastet_Float.Eq.eq(NaN, NaN)
   ) {

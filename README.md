@@ -61,10 +61,11 @@ by their timestamps.
 
 ### Float ordering, bounds, and approximate equality
 
-`Bastet.Float.Ord` defines a total order over all IEEE-754 floats by ordering
-`NaN` after all non-`NaN` values (including `+Infinity`), matching
-`Bastet.Date.Ord`. Two `NaN` values compare equal under both `Bastet.Float.Ord`
-and `Bastet.Float.Eq`; `-0.0` and `+0.0` also compare equal.
+`Bastet.Float.Ord` delegates to ReScript's `Float.compare`, defining a total
+order over all IEEE-754 floats with `NaN` ordered before all non-`NaN` values
+(including `-Infinity`). Two `NaN` values compare equal under both
+`Bastet.Float.Ord` and `Bastet.Float.Eq`; `-0.0` and `+0.0` also compare equal.
+(Note: `Bastet.Date.Ord` orders invalid dates greatest.)
 
 `Bastet.Float.Bounded` brackets all finite floats with
 `bottom = -.Float.Constants.maxValue` (`-Number.MAX_VALUE`) and

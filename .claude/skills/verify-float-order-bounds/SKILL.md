@@ -5,7 +5,7 @@ description: "Formally verify Bastet_Float (src/Bastet_Float.res) Eq, Ord, Bound
 
 # Verify `Bastet_Float` (`Eq`, `Ord`, `Bounded`, `approximately_equal`)
 
-**Property:** Across all `2^64` IEEE-754 Float64 bit patterns, `Bastet_Float.Ord` and `Eq` form a total order consistent with equality (ordering `NaN` greatest and equal to itself), `Bastet_Float.Bounded` brackets every finite float (`bottom <= a <= top` with `bottom = -Number.MAX_VALUE`, `top = Number.MAX_VALUE`), and `Bastet_Float.approximately_equal(~tolerance, a, a)` is reflexive for every non-`NaN` float (including `+/-Infinity`) and `tolerance >= 0.0`, while rejecting `NaN` operands and negative/`NaN` tolerances.
+**Property:** Across all `2^64` IEEE-754 Float64 bit patterns, `Bastet_Float.Ord` and `Eq` form a total order consistent with equality (delegating to ReScript `Float.compare` with `NaN` ordered least and equal to itself), `Bastet_Float.Bounded` brackets every finite float (`bottom <= a <= top` with `bottom = -Number.MAX_VALUE`, `top = Number.MAX_VALUE`), and `Bastet_Float.approximately_equal(~tolerance, a, a)` is reflexive for every non-`NaN` float (including `+/-Infinity`) and `tolerance >= 0.0`, while rejecting `NaN` operands and negative/`NaN` tolerances.
 
 **Harm if broken:** Because property tests over finite positive floats do not exercise `0.0`, negative floats, `+/-Infinity`, and `NaN`, bugs on these values silently break `Bounded` clamping, sorting, and approximate equality checks while the test suite stays green.
 
@@ -13,8 +13,8 @@ description: "Formally verify Bastet_Float (src/Bastet_Float.res) Eq, Ord, Bound
 
 - **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
 - **Covered code:**
-  - `src/Bastet_Float.res` — `approximately_equal` (lines 8–9), `Eq` (lines 125–129), `Ord` (lines 131–150), `Bounded` (lines 152–158)
-  - `src/Bastet_Float.res.mjs` — compiled JS for `approximately_equal` (lines 5–15), `Eq`/`Ord`/`Bounded` (lines 161–207)
+  - `src/Bastet_Float.res` — `approximately_equal` (lines 8–9), `Eq` (lines 125–129), `Ord` (lines 131–140), `Bounded` (lines 142–148)
+  - `src/Bastet_Float.res.mjs` — compiled JS for `approximately_equal` (lines 6–16), `Eq`/`Ord`/`Bounded` (lines 162–200)
 - **Verification artifacts:**
   - `verification/float-order-bounds/float_laws.smt2` — Z3 `QF_FP` IEEE-754 Float64 specification over all `2^64` bit patterns
   - `verification/float-order-bounds/verify.mjs` — single runner combining code-to-model sync checks on `src/Bastet_Float.res.mjs`, Z3 exhaustive proofs, and real-code replay against `src/Bastet_Float.res.mjs` and `src/Bastet_Verify.res.mjs`
@@ -60,7 +60,7 @@ If your change intentionally modifies `approximately_equal`, `Eq`, `Ord`, or `Bo
 ## Scope and assumptions
 
 - **Verified exhaustively (Z3 `QF_FP` over all `2^64` IEEE-754 Float64 bit patterns):**
-  - `Ord` trichotomy, reflexivity, antisymmetry, transitivity, `NaN`-greatest ordering, `Eq` equivalence laws, and `Eq`–`Ord` consistency over all `2^64` Float64 bit patterns (including `-0.0`, `+0.0`, subnormals, `+/-Infinity`, and all `NaN` payloads).
+  - `Ord` trichotomy, reflexivity, antisymmetry, transitivity, `NaN`-least ordering (matching ReScript `Float.compare`), `Eq` equivalence laws, and `Eq`–`Ord` consistency over all `2^64` Float64 bit patterns (including `-0.0`, `+0.0`, subnormals, `+/-Infinity`, and all `NaN` payloads).
   - `Bounded.bottom <= a <= Bounded.top` (`-Number.MAX_VALUE <= a <= Number.MAX_VALUE`) over all finite Float64 values.
   - `approximately_equal(~tolerance, a, a)` for all non-`NaN` Float64 values (including `+/-Infinity`) and `tolerance >= 0.0`, plus rejection of `NaN` operands and negative/`NaN` tolerances over all `2^64` Float64 bit patterns.
 - **Verified by real-code execution (`verify.mjs`):**

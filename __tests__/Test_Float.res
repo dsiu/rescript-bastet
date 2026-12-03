@@ -83,7 +83,7 @@ describe("Float", () => {
     )
   })
 
-  it("orders NaN greatest and treats NaN as equal to itself in Eq and Ord", () => {
+  it("orders NaN least (matching Float.compare) and treats NaN as equal to itself in Eq and Ord", () => {
     module VerifyEq = Bastet.Verify.Eq(Bastet_Float.Eq)
     module VerifyOrd = Bastet.Verify.Ord(Bastet_Float.Ord)
     let neg_inf = Float.Constants.negativeInfinity
@@ -97,22 +97,22 @@ describe("Float", () => {
       ),
       expect((
         (
-          Bastet_Float.Ord.compare(pos_inf, nan),
-          Bastet_Float.Ord.compare(nan, pos_inf),
+          Bastet_Float.Ord.compare(nan, neg_inf),
+          Bastet_Float.Ord.compare(neg_inf, nan),
           Bastet_Float.Ord.compare(nan, nan),
           Bastet_Float.Ord.compare(-0.0, 0.0),
         ),
         (
           Bastet_Float.Eq.eq(nan, nan),
-          Bastet_Float.Eq.eq(pos_inf, nan),
+          Bastet_Float.Eq.eq(neg_inf, nan),
           Bastet_Float.Ord.eq(nan, nan),
           Bastet_Float.Eq.eq(-0.0, 0.0),
         ),
         (
           VerifyEq.reflexivity(nan),
           VerifyOrd.reflexivity(nan),
-          VerifyOrd.antisymmetry(pos_inf, nan),
-          VerifyOrd.transitivity(neg_inf, pos_inf, nan),
+          VerifyOrd.antisymmetry(nan, neg_inf),
+          VerifyOrd.transitivity(nan, neg_inf, pos_inf),
         ),
       )),
       ...

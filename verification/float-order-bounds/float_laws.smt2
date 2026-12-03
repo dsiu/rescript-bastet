@@ -5,7 +5,7 @@
 ; Covered functions in src/Bastet_Float.res.mjs:
 ;   - approximately_equal(tolerance, a, b) = tolerance >= 0.0 && (a === b || Math.abs(a - b) <= tolerance)
 ;   - Eq.eq(a, b) = a === b || (Number.isNaN(a) && Number.isNaN(b))
-;   - Ord.compare(a, b) = total order with -0.0 == +0.0 and NaN ordered greatest (equal to itself)
+;   - Ord.compare(a, b) = delegates to ReScript Primitive_float.compare (total order with -0.0 == +0.0 and NaN ordered least, equal to itself)
 ;   - Bounded.top = Number.MAX_VALUE (+1.7976931348623157e+308)
 ;   - Bounded.bottom = -Number.MAX_VALUE (-1.7976931348623157e+308)
 
@@ -16,26 +16,23 @@
 (define-fun float_eq ((a Float64) (b Float64)) Bool
   (or (fp.eq a b) (and (fp.isNaN a) (fp.isNaN b))))
 
-; Exact IEEE-754 Float64 semantics of Bastet_Float.Ord.compare(a, b)
-;   if (a < b) return "less_than";
-;   else if (a > b) return "greater_than";
-;   else if (a === b) return "equal_to";
-;   else if (Number.isNaN(a)) return Number.isNaN(b) ? "equal_to" : "greater_than";
-;   else return "less_than";
+; Exact IEEE-754 Float64 semantics of Bastet_Float.Ord.compare(a, b) via Primitive_float.compare(a, b):
+;   if (a === b) 0
+;   else if (a < b) -1
+;   else if (a > b || a === a) 1
+;   else if (b === b) -1
+;   else 0
 (define-fun cmp_lt ((a Float64) (b Float64)) Bool
   (or (fp.lt a b)
-      (and (not (fp.lt a b)) (not (fp.gt a b)) (not (fp.eq a b))
-           (not (fp.isNaN a)))))
+      (and (fp.isNaN a) (not (fp.isNaN b)))))
 
 (define-fun cmp_gt ((a Float64) (b Float64)) Bool
-  (or (and (not (fp.lt a b)) (fp.gt a b))
-      (and (not (fp.lt a b)) (not (fp.gt a b)) (not (fp.eq a b))
-           (fp.isNaN a) (not (fp.isNaN b)))))
+  (or (fp.gt a b)
+      (and (not (fp.isNaN a)) (fp.isNaN b))))
 
 (define-fun cmp_eq ((a Float64) (b Float64)) Bool
-  (or (and (not (fp.lt a b)) (not (fp.gt a b)) (fp.eq a b))
-      (and (not (fp.lt a b)) (not (fp.gt a b)) (not (fp.eq a b))
-           (fp.isNaN a) (fp.isNaN b))))
+  (or (fp.eq a b)
+      (and (fp.isNaN a) (fp.isNaN b))))
 
 (define-fun cmp_le ((a Float64) (b Float64)) Bool (not (cmp_gt a b)))
 
@@ -71,7 +68,7 @@
 (pop)
 
 ; ---------------------------------------------------------------------------
-; Check 2: Ord + Eq total-order, trichotomy, NaN-greatest, and consistency
+; Check 2: Ord + Eq total-order, trichotomy, NaN-least, and consistency
 ; over ALL 2^64 Float64 bit patterns (including all NaN payloads)
 ; ---------------------------------------------------------------------------
 (echo "CHECK_2_ORD_ALL_FLOATS")
@@ -96,8 +93,8 @@
   (= (float_eq a b) (float_eq b a))
   (=> (and (float_eq a b) (float_eq b c)) (float_eq a c))
   (= (float_eq a b) (cmp_eq a b))
-  ; NaN ordered strictly after every non-NaN float
-  (=> (and (not (fp.isNaN a)) (fp.isNaN b)) (cmp_lt a b))
+  ; NaN ordered strictly before every non-NaN float (matching ReScript Float.compare)
+  (=> (and (fp.isNaN a) (not (fp.isNaN b))) (cmp_lt a b))
 )))
 (check-sat)
 (pop)
