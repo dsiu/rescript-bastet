@@ -72,29 +72,41 @@ function extractValues(rawLines) {
 // 1. Code-to-model sync check
 // ---------------------------------------------------------------------------
 const resSource = readFileSync(resPath, "utf8");
+const mjsSource = readFileSync(mjsPath, "utf8");
 const syncChecks = [
   {
     label: "batch_size = 1024",
+    file: "src/Bastet_Array.res",
     ok: /let\s+batch_size\s*=\s*1024\b/.test(resSource),
   },
   {
     label: "fast-path threshold Array.length(xs) <= 2",
+    file: "src/Bastet_Array.res",
     ok: /Array\.length\(xs\)\s*<=\s*2\b/.test(resSource),
   },
   {
     label: "overflow threshold 4294967295.0",
+    file: "src/Bastet_Array.res",
     ok: /length\s*>\s*4294967295\.0\b/.test(resSource),
+  },
+  {
+    label: "concat_chunks compiled Float64 batching",
+    file: "src/Bastet_Array.res.mjs",
+    ok:
+      /let\s+batch_count\s*=\s*Math\.ceil\(count\s*\/\s*1024\)\s*\|\s*0;/.test(mjsSource) &&
+      /let\s+start\s*=\s*i\s*\*\s*1024;/.test(mjsSource) &&
+      /let\s+end\s*=\s*Math\.min\(count,\s*start\s*\+\s*1024\);/.test(mjsSource),
   },
 ];
 
 for (const check of syncChecks) {
   if (check.ok) {
-    record("PASS", `Model sync (${check.label})`, "Matches src/Bastet_Array.res.");
+    record("PASS", `Model sync (${check.label})`, `Matches ${check.file}.`);
   } else {
     record(
       "FAIL",
       `Model sync (${check.label})`,
-      "src/Bastet_Array.res no longer matches the SMT model constants; inspect diff and update the model if intended."
+      `${check.file} no longer matches the SMT model; inspect diff and update the model if intended.`
     );
   }
 }
