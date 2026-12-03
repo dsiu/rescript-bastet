@@ -15,18 +15,21 @@ let fold_left = (f, initial, dict) =>
 
 external unsafe_from_object: 'a => dict<'b> = "%identity"
 
-%%private(
-  @val
-  external define_property: (
-    dict<'a>,
-    string,
-    {"value": 'a, "writable": bool, "enumerable": bool, "configurable": bool},
-  ) => unit = "Object.defineProperty"
-)
-
+// Preserve "__proto__" as an own data property on plain `{}` dicts instead of
+// invoking Object.prototype.__proto__ via `Dict.set` (`dict[key] = value`).
+// Scoping the `Object.defineProperty` external in a local module keeps it
+// unexported without `%%private` and compiles away completely.
 let insert: (string, 'a, dict<'a>) => dict<'a> = (key, value, dict) => {
   if key == "__proto__" {
-    define_property(
+    module P = {
+      @val
+      external define_property: (
+        dict<'a>,
+        string,
+        {"value": 'a, "writable": bool, "enumerable": bool, "configurable": bool},
+      ) => unit = "Object.defineProperty"
+    }
+    P.define_property(
       dict,
       key,
       {

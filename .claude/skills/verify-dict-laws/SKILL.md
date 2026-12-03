@@ -13,7 +13,7 @@ description: "Formally verify Bastet_Dict (src/Bastet_Dict.res) Alt, Plus, Funct
 
 - **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
 - **Covered code:**
-  - `src/Bastet_Dict.res` — `insert` (lines 27–43), `merge` (lines 45–49), `Functor.map` (lines 54–59), `Apply.apply` (lines 61–66), `Alt` (lines 68–72), `Plus` (lines 74–78), `Traversable` (lines 128–164)
+  - `src/Bastet_Dict.res` — `insert` (lines 22–46), `merge` (lines 48–52), `Functor.map` (lines 57–62), `Apply.apply` (lines 64–69), `Alt` (lines 71–75), `Plus` (lines 77–81), `Traversable` (lines 131–167)
   - `src/Bastet_Dict.res.mjs` — compiled JS for `insert`, `merge`, `map`, `apply`, `Alt`, `Plus`, `Traversable` (lines 19–67, 111–137)
 - **Verification artifacts:**
   - `verification/dict-laws/dict_laws.smt2` — Z3 unbounded-key-set proofs of `Alt` associativity, `Plus` identity, `Alt` distributivity, and `Plus` annihilation
