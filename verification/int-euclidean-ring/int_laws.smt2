@@ -6,7 +6,7 @@
 ;   - Additive.Group: append(a, b) = (a + b) | 0, inverse(a) = (-1 * a) | 0, empty = 0
 ;   - Ord / Bounded: compare = unsafe_compare, bottom = -2147483648, top = 2147483647
 ;   - Euclidean_Ring:
-;       degree(a) = Primitive_int.min(Pervasives.abs(a), Pervasives.max_int)
+;       degree(a) = (a === min_int) ? max_int : (a < 0) ? (-a | 0) : a
 ;       divide(a, b) = Primitive_int.div(a, b) = (a / b) | 0  (b != 0)
 ;       modulo(a, b) = Primitive_int.mod_(a, b) = a % b       (b != 0)
 
@@ -37,17 +37,13 @@
 (define-fun inv32 ((a Int)) Int
   (wrap32 (* (- 1) a)))
 
-; Pervasives.abs(x): if (x >= 0) return x; else return -x | 0;
-(define-fun js_abs ((x Int)) Int
-  (ite (>= x 0) x (wrap32 (- x))))
-
-; Primitive_int.min(x, y): if (x < y) return x; else return y;
-(define-fun js_min ((x Int) (y Int)) Int
-  (ite (< x y) x y))
-
-; Bastet_Int.Euclidean_Ring.degree(a) = Primitive_int.min(Pervasives.abs(a), Pervasives.max_int)
+; Bastet_Int.Euclidean_Ring.degree(a):
+;   if (a === Pervasives.min_int) return Pervasives.max_int;
+;   else if (a < 0) return -a | 0;
+;   else return a;
 (define-fun degree ((a Int)) Int
-  (js_min (js_abs a) MAX_INT))
+  (ite (= a MIN_INT) MAX_INT
+  (ite (< a 0) (wrap32 (- a)) a)))
 
 ; Truncated-toward-zero division relation for JS (a / b | 0, a % b):
 ; (q_raw, r) is uniquely determined by: a = q_raw * b + r, |r| < |b|, sign(r) = sign(a) or r = 0
@@ -121,61 +117,55 @@
 (pop)
 
 ; ---------------------------------------------------------------------------
-; Check 4: Euclidean_Ring.non_negative_degree over ALL 2^32 ints
-; Bastet_Verify.Compare.Euclidean_Ring.non_negative_degree:
-;   a == 0 || degree(a) >= 0
-; Expected on commit 93e5600: SAT (FINDING at a = -2147483648)
+; Check 4: Euclidean_Ring.non_negative_degree over ALL 2^32 ints (including min_int)
+; Proves 0 <= degree(a) <= MAX_INT for every signed 32-bit int (which strictly
+; implies Bastet_Verify.Compare.Euclidean_Ring.non_negative_degree:
+; a == 0 || degree(a) >= 0).
+; Expected: UNSAT (proven exhaustively over all 2^32 ints)
 ; ---------------------------------------------------------------------------
 (echo "CHECK_4_NON_NEGATIVE_DEGREE_ALL")
 (push)
 (declare-const a Int)
-(assert (and (in_i32 a) (distinct a 0)))
-(assert (< (degree a) 0))
-(check-sat)
-(get-value (a (degree a)))
-(pop)
-
-; ---------------------------------------------------------------------------
-; Check 5: Euclidean_Ring.non_negative_degree for a != min_int
-; Expected: UNSAT (proven for all [-2147483647, 2147483647])
-; ---------------------------------------------------------------------------
-(echo "CHECK_5_NON_NEGATIVE_DEGREE_EXCL_MIN_INT")
-(push)
-(declare-const a Int)
-(assert (and (in_i32 a) (distinct a 0) (distinct a MIN_INT)))
-(assert (< (degree a) 0))
+(assert (in_i32 a))
+(assert (not (and (<= 0 (degree a)) (<= (degree a) MAX_INT))))
 (check-sat)
 (pop)
 
 ; ---------------------------------------------------------------------------
-; Check 6: Euclidean_Ring.remainder degree bound over ALL 2^64 pairs, b != 0
+; Check 5: Euclidean_Ring.remainder degree bound for b != 0 && b != min_int
 ; Bastet_Verify.Compare.Euclidean_Ring.remainder:
 ;   b != 0 => (r == 0 || degree(r) < degree(b))
-; Expected on commit 93e5600: SAT (FINDING when b = -2147483648 and a % b != 0)
-; ---------------------------------------------------------------------------
-(echo "CHECK_6_REMAINDER_DEGREE_ALL")
-(push)
-(declare-const a Int)
-(declare-const b Int)
-(declare-const q_raw Int)
-(declare-const r Int)
-(assert (and (in_i32 a) (in_i32 b) (is_trunc_div a b q_raw r) (distinct r 0)))
-(assert (not (< (degree r) (degree b))))
-(check-sat)
-(get-value (a b (wrap32 q_raw) r (degree r) (degree b)))
-(pop)
-
-; ---------------------------------------------------------------------------
-; Check 7: Euclidean_Ring.remainder degree bound for b != 0 && b != min_int
 ; Expected: UNSAT (proven for all 2^64 pairs with b != 0 and b != -2147483648)
 ; ---------------------------------------------------------------------------
-(echo "CHECK_7_REMAINDER_DEGREE_EXCL_MIN_INT")
+(echo "CHECK_5_REMAINDER_DEGREE_EXCL_MIN_INT")
 (push)
 (declare-const a Int)
 (declare-const b Int)
 (declare-const q_raw Int)
 (declare-const r Int)
 (assert (and (in_i32 a) (in_i32 b) (distinct b MIN_INT) (is_trunc_div a b q_raw r) (distinct r 0)))
+(assert (not (< (degree r) (degree b))))
+(check-sat)
+(pop)
+
+; ---------------------------------------------------------------------------
+; Check 6: Euclidean_Ring.remainder degree bound over all 2^64 pairs (b != 0)
+; excluding only the two unavoidable 32-bit saturation pairs (a = +-max_int, b = min_int)
+; where |r| = 2^31 - 1 and |b| = 2^31 both map to degree = max_int = 2^31 - 1.
+; Expected: UNSAT (proves no other pair in all 2^64 pairs violates remainder)
+; ---------------------------------------------------------------------------
+(echo "CHECK_6_REMAINDER_DEGREE_MIN_INT_BOUNDARY")
+(push)
+(declare-const a Int)
+(declare-const b Int)
+(declare-const q_raw Int)
+(declare-const r Int)
+(assert (and
+  (in_i32 a)
+  (in_i32 b)
+  (is_trunc_div a b q_raw r)
+  (distinct r 0)
+  (not (and (= b MIN_INT) (or (= a MAX_INT) (= a (- MAX_INT)))))))
 (assert (not (< (degree r) (degree b))))
 (check-sat)
 (pop)

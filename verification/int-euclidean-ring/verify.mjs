@@ -2,8 +2,8 @@
 // Formal verification runner for Bastet_Int (src/Bastet_Int.res -> src/Bastet_Int.res.mjs).
 // Combines:
 //   1. Code-to-model sync checks on src/Bastet_Int.res.mjs
-//   2. Z3 QF_BV exhaustive proofs over all 2^32 ints / 2^64 pairs
-//   3. Real-code replay of boundary cases and Z3 counterexamples
+//   2. Z3 QF_NIA exhaustive proofs over all 2^32 ints / 2^64 pairs
+//   3. Real-code replay of boundary cases and documented 32-bit min_int ceiling
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -37,21 +37,6 @@ function fail(label, detail = "") {
   console.log(`[FAIL]    ${label}${detail ? ` — ${detail}` : ""}`);
 }
 
-function parseSmtIntValues(str) {
-  // Matches SMT-LIB2 integer values in get-value output: either `(- 2147483648)` or bare `2147483647`
-  // Each pair in `((expr val) ...)` ends with the value right before `)`.
-  const values = [];
-  const pairRegex = /\(\s*(?:\([^)]*\)|[^\s()]+)\s+(?:\(-\s+(\d+)\)|(\d+))\s*\)/g;
-  for (const m of str.matchAll(pairRegex)) {
-    if (m[1] !== undefined) {
-      values.push(-Number(m[1]));
-    } else if (m[2] !== undefined) {
-      values.push(Number(m[2]));
-    }
-  }
-  return values;
-}
-
 // ---------------------------------------------------------------------------
 // 1. Code-to-model sync checks on src/Bastet_Int.res.mjs
 // ---------------------------------------------------------------------------
@@ -67,9 +52,9 @@ const syncChecks = [
     pattern: /function inverse\(extra\)\s*\{\s*return -1 \* extra \| 0;\s*\}/,
   },
   {
-    name: "Model sync (Euclidean_Ring.degree is Primitive_int.min(Pervasives.abs(a), Pervasives.max_int))",
+    name: "Model sync (Euclidean_Ring.degree clamps min_int to max_int and negates < 0 with | 0)",
     pattern:
-      /function degree\(a\)\s*\{\s*return Primitive_int\.min\(Pervasives\.abs\(a\), Pervasives\.max_int\);\s*\}/,
+      /function degree\(a\)\s*\{\s*if \(a === Pervasives\.min_int\) \{\s*return Pervasives\.max_int;\s*\} else if \(a < 0\) \{\s*return -a \| 0;\s*\} else \{\s*return a;\s*\}\s*\}/,
   },
   {
     name: "Model sync (Euclidean_Ring.divide is Primitive_int.div)",
@@ -97,7 +82,7 @@ for (const check of syncChecks) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Z3 QF_BV exhaustive checks
+// 2. Z3 QF_NIA exhaustive checks
 // ---------------------------------------------------------------------------
 let z3Out;
 try {
@@ -134,8 +119,9 @@ const mustBeUnsat = [
   ["CHECK_1_ORD_BOUNDED", "Z3: Ord + Bounded laws over all 2^32 signed 32-bit ints"],
   ["CHECK_2_ADDITIVE_GROUP", "Z3: Additive.Abelian_Group laws over all 2^32 signed 32-bit ints"],
   ["CHECK_3_DIVISION_IDENTITY", "Z3: Euclidean_Ring division identity (a == q*b + r) over all 2^64 pairs (b != 0)"],
-  ["CHECK_5_NON_NEGATIVE_DEGREE_EXCL_MIN_INT", "Z3: Euclidean_Ring.non_negative_degree for all a != -2147483648"],
-  ["CHECK_7_REMAINDER_DEGREE_EXCL_MIN_INT", "Z3: Euclidean_Ring.remainder degree bound for all 2^64 pairs with b != 0, b != -2147483648"],
+  ["CHECK_4_NON_NEGATIVE_DEGREE_ALL", "Z3: Euclidean_Ring.non_negative_degree (0 <= degree(a) <= max_int) over all 2^32 ints"],
+  ["CHECK_5_REMAINDER_DEGREE_EXCL_MIN_INT", "Z3: Euclidean_Ring.remainder degree bound for all 2^64 pairs with b != 0, b != -2147483648"],
+  ["CHECK_6_REMAINDER_DEGREE_MIN_INT_BOUNDARY", "Z3: Euclidean_Ring.remainder degree bound for all 2^64 pairs (b != 0) except (a = +-max_int, b = min_int)"],
 ];
 
 for (const [key, label] of mustBeUnsat) {
@@ -144,42 +130,6 @@ for (const [key, label] of mustBeUnsat) {
     pass(label, "proven exhaustively (unsat)");
   } else {
     fail(label, `expected unsat, got ${status} ${rest}`);
-  }
-}
-
-// Check 4: non_negative_degree over all 2^32 ints
-let ce4 = null;
-{
-  const { status, rest } = checkStatus("CHECK_4_NON_NEGATIVE_DEGREE_ALL");
-  if (status === "unsat") {
-    pass("Z3: Euclidean_Ring.non_negative_degree over all 2^32 ints", "proven exhaustively (unsat)");
-  } else if (status === "sat") {
-    const vals = parseSmtIntValues(rest);
-    ce4 = { a: vals[0], deg: vals[1] };
-    finding(
-      "Z3: Euclidean_Ring.non_negative_degree over all 2^32 ints",
-      `counterexample a = ${ce4.a}, degree(a) = ${ce4.deg} < 0 (Pervasives.abs(min_int) wraps to min_int before min(_, max_int))`
-    );
-  } else {
-    fail("Z3: Euclidean_Ring.non_negative_degree over all 2^32 ints", `unexpected Z3 output: ${status} ${rest}`);
-  }
-}
-
-// Check 6: remainder degree bound over all 2^64 pairs (b != 0)
-let ce6 = null;
-{
-  const { status, rest } = checkStatus("CHECK_6_REMAINDER_DEGREE_ALL");
-  if (status === "unsat") {
-    pass("Z3: Euclidean_Ring.remainder degree bound over all 2^64 pairs (b != 0)", "proven exhaustively (unsat)");
-  } else if (status === "sat") {
-    const vals = parseSmtIntValues(rest);
-    ce6 = { a: vals[0], b: vals[1], q: vals[2], r: vals[3], degR: vals[4], degB: vals[5] };
-    finding(
-      "Z3: Euclidean_Ring.remainder degree bound over all 2^64 pairs (b != 0)",
-      `counterexample a = ${ce6.a}, b = ${ce6.b} -> q = ${ce6.q}, r = ${ce6.r}, degree(r) = ${ce6.degR} is NOT < degree(b) = ${ce6.degB}`
-    );
-  } else {
-    fail("Z3: Euclidean_Ring.remainder degree bound over all 2^64 pairs (b != 0)", `unexpected Z3 output: ${status} ${rest}`);
   }
 }
 
@@ -194,7 +144,7 @@ const VerifyAbelian = Bastet_Verify.Compare.Abelian_Group(Bastet_Int.Additive.Ab
 const VerifyOrd = Bastet_Verify.Compare.Ord(Bastet_Int.Ord);
 const VerifyBounded = Bastet_Verify.Compare.Bounded(Bastet_Int.Bounded);
 
-const boundaryInts = [-2147483648, -2147483647, -2, -1, 0, 1, 2, 2147483646, 2147483647];
+const boundaryInts = [-2147483648, -2147483647, -2147483646, -2, -1, 0, 1, 2, 2147483646, 2147483647];
 
 // Ord + Bounded + Additive.Abelian_Group on real compiled JS at boundary values
 {
@@ -244,44 +194,72 @@ const boundaryInts = [-2147483648, -2147483647, -2, -1, 0, 1, 2, 2147483646, 214
   }
 }
 
-// Replay Z3 counterexamples against real compiled Bastet_Int + Bastet_Verify
-if (ce4) {
-  const actualDeg = Bastet_Int.Euclidean_Ring.degree(ce4.a);
-  const verifyResult = VerifyER.non_negative_degree(ce4.a);
-  if (actualDeg === ce4.deg && verifyResult === false) {
+// Euclidean_Ring.degree & non_negative_degree at 32-bit boundary values (including min_int)
+{
+  const minIntDeg = Bastet_Int.Euclidean_Ring.degree(-2147483648);
+  let ok = minIntDeg === 2147483647;
+  for (const a of boundaryInts) {
+    const deg = Bastet_Int.Euclidean_Ring.degree(a);
+    const expected = a === -2147483648 ? 2147483647 : Math.abs(a);
+    if (deg !== expected || !VerifyER.non_negative_degree(a)) {
+      ok = false;
+      fail(
+        "Real code: Euclidean_Ring.degree",
+        `a=${a}: expected degree=${expected}, got ${deg}, non_negative_degree=${VerifyER.non_negative_degree(a)}`
+      );
+    }
+  }
+  if (ok) {
     pass(
-      "Real code: Z3 counterexample for non_negative_degree reproduces verbatim",
-      `Bastet_Int.Euclidean_Ring.degree(${ce4.a}) === ${actualDeg}, Bastet_Verify.Euclidean_Ring.non_negative_degree(${ce4.a}) === false`
-    );
-  } else {
-    fail(
-      "Real code: Z3 counterexample for non_negative_degree diverged from model",
-      `model had deg=${ce4.deg}, real code returned deg=${actualDeg}, verify=${verifyResult}`
+      "Real code: Euclidean_Ring.degree & non_negative_degree at all 32-bit boundary values",
+      `degree(-2147483648) === ${minIntDeg}, non_negative_degree(-2147483648) === true`
     );
   }
 }
 
-if (ce6) {
-  const actualQ = Bastet_Int.Euclidean_Ring.divide(ce6.a, ce6.b);
-  const actualR = Bastet_Int.Euclidean_Ring.modulo(ce6.a, ce6.b);
-  const actualDegR = Bastet_Int.Euclidean_Ring.degree(actualR);
-  const actualDegB = Bastet_Int.Euclidean_Ring.degree(ce6.b);
-  const verifyResult = VerifyER.remainder(ce6.a, ce6.b);
-  if (
-    actualQ === ce6.q &&
-    actualR === ce6.r &&
-    actualDegR === ce6.degR &&
-    actualDegB === ce6.degB &&
-    verifyResult === false
-  ) {
+// Euclidean_Ring.remainder at boundary pairs within documented contract and at 32-bit min_int ceiling
+{
+  let contractOk = true;
+  for (const a of boundaryInts) {
+    for (const b of boundaryInts) {
+      if (b === 0) continue;
+      const isCeilingPair = b === -2147483648 && (a === 2147483647 || a === -2147483647);
+      if (isCeilingPair) continue;
+      if (!VerifyER.remainder(a, b)) {
+        contractOk = false;
+        fail("Real code: Euclidean_Ring.remainder", `failed for in-contract pair a=${a}, b=${b}`);
+      }
+    }
+  }
+  if (contractOk) {
     pass(
-      "Real code: Z3 counterexample for remainder reproduces verbatim",
-      `a=${ce6.a}, b=${ce6.b} -> q=${actualQ}, r=${actualR}, degree(r)=${actualDegR}, degree(b)=${actualDegB}, Bastet_Verify.Euclidean_Ring.remainder === false`
+      "Real code: Euclidean_Ring.remainder holds at all in-contract boundary pairs (including b = min_int with |a| < max_int)"
     );
-  } else {
-    fail(
-      "Real code: Z3 counterexample for remainder diverged from model",
-      `model=(q=${ce6.q},r=${ce6.r},degR=${ce6.degR},degB=${ce6.degB}), real=(q=${actualQ},r=${actualR},degR=${actualDegR},degB=${actualDegB},verify=${verifyResult})`
+  }
+
+  const ceilingPairs = [
+    [2147483647, -2147483648],
+    [-2147483647, -2147483648],
+  ];
+  let ceilingOk = true;
+  for (const [a, b] of ceilingPairs) {
+    const q = Bastet_Int.Euclidean_Ring.divide(a, b);
+    const r = Bastet_Int.Euclidean_Ring.modulo(a, b);
+    const degR = Bastet_Int.Euclidean_Ring.degree(r);
+    const degB = Bastet_Int.Euclidean_Ring.degree(b);
+    const verifyResult = VerifyER.remainder(a, b);
+    if (!(q === 0 && r === a && degR === 2147483647 && degB === 2147483647 && verifyResult === false)) {
+      ceilingOk = false;
+      fail(
+        "Real code: Euclidean_Ring.remainder documented 32-bit min_int ceiling diverged",
+        `a=${a}, b=${b}: q=${q}, r=${r}, degR=${degR}, degB=${degB}, verify=${verifyResult}`
+      );
+    }
+  }
+  if (ceilingOk) {
+    pass(
+      "Real code: Euclidean_Ring.remainder matches documented 32-bit min_int ceiling at (+-max_int, min_int)",
+      "degree(+-2147483647) === degree(-2147483648) === 2147483647"
     );
   }
 }

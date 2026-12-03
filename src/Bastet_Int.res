@@ -151,7 +151,12 @@ module Commutative_Ring: COMMUTATIVE_RING with type t = int = {
 module Euclidean_Ring: EUCLIDEAN_RING with type t = int = {
   include Commutative_Ring
 
-  let degree = a => min(abs(a), Bounded.top)
+  let degree = a =>
+    switch a {
+    | _ if a == Bounded.bottom => Bounded.top
+    | _ if a < 0 => -a
+    | _ => a
+    }
 
   let divide = \"/"
 
