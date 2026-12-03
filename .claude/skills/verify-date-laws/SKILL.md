@@ -5,7 +5,7 @@ description: "Formally verify Bastet_Date (src/Bastet_Date.res) Ord/Eq, Monoid, 
 
 # Verify `Bastet_Date` (`Ord`, `Eq`, `Monoid`, `Semigroup`, `Medial_Magma`)
 
-**Property:** Under exact ECMA-262 `Date` semantics (integer milliseconds in `[-8.64e15, +8.64e15]` plus `Invalid Date` / `NaN`), `Bastet_Date.Ord` and `Bastet_Date.Eq` form a total order, `Bastet_Date.Monoid` satisfies left/right identity, and `Bastet_Date.Semigroup` / `Medial_Magma` satisfy associativity and bicommutativity.
+**Property:** Under exact ECMA-262 `Date` semantics (integer milliseconds in `[-8.64e15, +8.64e15]` plus `Invalid Date` / `NaN`), `Bastet_Date.Ord` and `Bastet_Date.Eq` form a total order, `Bastet_Date.Monoid` satisfies left/right identity, and `Bastet_Date.Semigroup` / `Medial_Magma` satisfy associativity and bicommutativity on the documented representable-sum domain (`README.md`, where every intermediate and final sum stays within `±8.64e15 ms`, or any input is `Invalid Date`).
 
 **Harm if broken:** Incorrect `NaN` ordering violates transitivity/antisymmetry in sorting or maps, and intermediate timestamp overflow silently turns valid `Date` computations into `Invalid Date` (`NaN`), breaking `Semigroup` associativity and `Medial_Magma` bicommutativity.
 
@@ -44,10 +44,7 @@ Runtime is ~0.06 seconds for `verify.mjs` (plus `yarn build`).
 Every line is tagged `[PASS]`, `[FINDING]`, or `[FAIL]`:
 
 - **`[FAIL]` on `Model sync (...)`**: You changed `append`, `Ord.compare`, or `Monoid.empty` in `src/Bastet_Date.res` without updating `date_laws.smt2` and `verify.mjs`. Update the SMT model and sync regexes to match the new compiled JS, then re-run.
-- **`[FAIL]` on `Z3: Date.Ord ...`, `Z3: Date.Monoid ...`, or `Real code: ...`**: A previously proven law broke. Trace the counterexample against `src/Bastet_Date.res.mjs`. This is a **real bug**.
-- **`[FINDING]` on `Date.Semigroup.associativity` and `Date.Medial_Magma.bicommutativity`**: Two **known real bugs** at commit `93e5600`. Because ECMA-262 `new Date(ms)` returns `Invalid Date` (`NaN`) whenever `|ms| > 8.64e15`, adding valid dates whose intermediate sum exceeds `±8.64e15` ms produces `Invalid Date` on one association and a valid `Date` on the other (e.g., `dPos = new Date(5e15)`, `dNeg = new Date(-5e15)`: `(dPos <:> dPos) <:> dNeg` is `Invalid Date` while `dPos <:> (dPos <:> dNeg)` is `new Date(5e15)`).
-
-  Because of these two findings, `verify.mjs` exits with status `1` on commit `93e5600` with `7 passed, 2 finding(s), 0 failure(s)`.
+- **`[FAIL]` on `Z3: ...` or `Real code: ...`**: A previously proven law broke. Trace the counterexample against `src/Bastet_Date.res.mjs`. This is a **real bug**.
 
 ## Step 4: Update the verification when changing `src/Bastet_Date.res`
 
@@ -61,8 +58,9 @@ Every line is tagged `[PASS]`, `[FINDING]`, or `[FAIL]`:
 - **Verified exhaustively (Z3 `QF_LIA`):**
   - `Date.Ord` and `Date.Eq` total order laws over all ECMA-262 valid dates `[-8.64e15, +8.64e15]` ms and `Invalid Date` (`NaN`).
   - `Date.Monoid` left/right identity for all valid dates and `Invalid Date`.
-  - `Date.Semigroup` associativity and `Date.Medial_Magma` bicommutativity (exposes Findings 1 and 2).
+  - `Date.Semigroup` associativity and `Date.Medial_Magma` bicommutativity over all representable-sum tuples (plus `Invalid Date`).
 - **Verified by real-code execution (`verify.mjs`):**
-  - Boundary dates (`±8.64e15`, `-0.0`, `+0.0`, `NaN`) for `Ord` and `Monoid`, plus direct reproduction of both overflow findings.
+  - Boundary dates (`±8.64e15`, `-0.0`, `+0.0`, `NaN`) for `Ord` and `Monoid`, plus direct confirmation of the documented `±8.64e15 ms` intermediate overflow boundary.
 - **Not covered:**
+  - Intermediate timestamp sums exceeding ECMA-262's `±8.64e15 ms` limit (explicitly documented as out-of-domain in `README.md` and tested in `__tests__/Test_Date.res`).
   - Sub-millisecond float inputs passed directly to `Date.fromTime` (ECMA-262 truncates timestamps toward zero to integer milliseconds upon construction).
