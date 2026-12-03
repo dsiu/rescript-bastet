@@ -13,8 +13,8 @@ description: "Formally verify Bastet_Dict (src/Bastet_Dict.res) Alt, Plus, Funct
 
 - **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
 - **Covered code:**
-  - `src/Bastet_Dict.res` — `insert` (lines 18–21), `merge` (lines 23–27), `Functor.map` (lines 32–42), `Apply.apply` (lines 44–49), `Alt` (lines 51–55), `Plus` (lines 57–61), `Traversable` (lines 111–147)
-  - `src/Bastet_Dict.res.mjs` — compiled JS for `insert`, `merge`, `map`, `apply`, `Alt`, `Plus`, `Traversable` (lines 19–62, 106–127)
+  - `src/Bastet_Dict.res` — `insert` (lines 27–43), `merge` (lines 45–49), `Functor.map` (lines 54–59), `Apply.apply` (lines 61–66), `Alt` (lines 68–72), `Plus` (lines 74–78), `Traversable` (lines 128–164)
+  - `src/Bastet_Dict.res.mjs` — compiled JS for `insert`, `merge`, `map`, `apply`, `Alt`, `Plus`, `Traversable` (lines 19–67, 111–137)
 - **Verification artifacts:**
   - `verification/dict-laws/dict_laws.smt2` — Z3 unbounded-key-set proofs of `Alt` associativity, `Plus` identity, `Alt` distributivity, and `Plus` annihilation
   - `verification/dict-laws/verify.mjs` — single runner combining code-to-model sync checks on `src/Bastet_Dict.res.mjs`, Z3 proofs, real-code `Alt`/`Plus`/`Apply`/`Traversable` checks, and `__proto__` / `Plus.empty` checks
@@ -44,12 +44,7 @@ Runtime is ~0.07 seconds for `verify.mjs` (plus `yarn build`).
 Every line is tagged `[PASS]`, `[FINDING]`, or `[FAIL]`:
 
 - **`[FAIL]` on `Model sync (...)`**: You intentionally changed `insert`, `merge`, `Functor.map`, or `Plus.empty` in `src/Bastet_Dict.res` so `src/Bastet_Dict.res.mjs` no longer matches the model. Update `dict_laws.smt2` and the sync regexes in `verify.mjs` to match the new compiled JS, then re-run.
-- **`[FAIL]` on `Z3: ...` or `Real code: Alt/Plus/Apply...` or `Real code: Traversable...`**: A previously proven law or branch-isolation invariant broke. This is a **real bug** in your change.
-- **`[FINDING]` on `__proto__` and `Plus.empty`**: Two **known real findings** at commit `93e5600`:
-  1. **`__proto__` own key dropped and installed as prototype:** `Dict.make()` compiles to `{}` (inheriting `Object.prototype`), and `Dict.set(dict, key, value)` compiles to `dict[key] = value`. For `JSON.parse('{"__proto__":{"leaked":1},"a":2}')`, `Functor.map`, `Alt.alt` (`merge`), and `Traversable.traverse` drop the `"__proto__"` own property and set the returned object's prototype to `{leaked: 1}` (so `result.leaked === 1`).
-  2. **`Plus.empty` is a shared mutable `{}` singleton:** `Object.isFrozen(Bastet_Dict.Plus.empty)` is `false`; calling the exported `Bastet_Dict.insert(k, v, Bastet_Dict.Plus.empty)` mutates `Plus.empty` globally for all future callers.
-
-  Because of these two findings, `verify.mjs` exits with status `1` on commit `93e5600` with `10 passed, 2 finding(s), 0 failure(s)`.
+- **`[FAIL]` on `Z3: ...` or `Real code: ...`**: A previously proven law, branch-isolation invariant, `"__proto__"` own-key preservation check, or `Plus.empty` immutability check broke. This is a **real bug** in your change.
 
 ## Step 4: Update the verification when changing `src/Bastet_Dict.res`
 
@@ -64,11 +59,12 @@ If your change intentionally modifies `src/Bastet_Dict.res`:
 ## Scope and assumptions
 
 - **Verified exhaustively (Z3):**
-  - `Alt` associativity, `Plus` left/right identity, `Alt` distributivity over `Functor.map`, and `Plus` annihilation over **arbitrary (unbounded) key sets** for normal non-prototype-setter keys.
+  - `Alt` associativity, `Plus` left/right identity, `Alt` distributivity over `Functor.map`, and `Plus` annihilation over **arbitrary (unbounded) key sets** for all string keys (including `"__proto__"`).
 - **Verified by real-code execution (`verify.mjs`):**
   - `Alt`, `Plus`, and `Apply` associative composition on normal keys.
   - `Traversable(Array)` branch isolation (4 distinct, unaliased dict objects for a 2-key × 2-branch traversal) and `Traversable(Option)`.
-  - `"__proto__"` own-key preservation / prototype-leak check (exposes Finding 1) and `Plus.empty` mutability check (exposes Finding 2).
+  - `"__proto__"` own-key preservation without prototype mutation in `insert`, `map`, `merge` (including left precedence on colliding `"__proto__"` keys), and `traverse`.
+  - `Plus.empty` immutability (`Object.isFrozen` and `TypeError` on `Bastet_Dict.insert` for normal and `"__proto__"` keys).
 - **Not covered:**
   - `Bastet_Dict.Foldable` key-iteration order across JS integer-index keys vs insertion-order string keys.
   - Non-enumerable or symbol-keyed properties on objects cast via `unsafe_from_object`.
