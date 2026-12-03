@@ -49,13 +49,13 @@ earlier.
 compare equal, including under `Bastet.Date.Eq`. Valid dates still compare
 by their timestamps.
 
-### Equality comparators
+### Equality and ordering comparators
 
-Custom `EQ.eq` implementations must be pure. They must not mutate their inputs
-or other state, or depend on changing external state. ReScript does not enforce
-this. `Array.Eq` compares equal-length arrays directly and stops at the first
-mismatch. Do not rely on it to snapshot either array or run every JavaScript
-getter or comparator call.
+Custom `EQ.eq` and `ORD.compare` implementations must be pure. They must not
+mutate their inputs or other state, or depend on changing external state.
+ReScript does not enforce this. `Array.Eq` and `Array.Ord` compare equal-length
+arrays directly and stop at the first mismatch. Do not rely on them to snapshot
+either array or run every JavaScript getter or comparator call.
 
 ### Promise application
 
@@ -99,9 +99,9 @@ and does not require network access.
 Run `yarn bench` to measure dense Array and List `flat_map` and `apply`, and
 Array `flat_map` with holes in both the input and the returned chunks. The sizes
 count input elements for `flat_map` and functions for `apply`. Each `apply`
-case uses eight values. The `Array.Eq` and `List.Eq` cases cover equal inputs,
-first and last element mismatches, and lengths that differ by one. Their sizes
-count the elements in the first input.
+case uses eight values. The `Array.Eq`, `Array.Ord`, and `List.Eq` cases cover
+equal inputs, first and last element mismatches, and lengths that differ by one.
+Their sizes count the elements in the first input.
 
 The `Array.traverse` cases measure `Bastet.Functors.ArrayF.Option.Traversable`
 and `Bastet.Functors.ArrayF.List.Traversable`, and the `Array.Traversable` cases
@@ -118,8 +118,8 @@ To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
 Use `e34ab1e` as the baseline for Array and List `flat_map` and `apply`,
 `69ef7d6` for `List.Eq`, `e053289` for `Array.traverse`, `cd80e08` for
-`Dict.apply`, `865251b` for `Array.Eq`, and `17b9a6a` for generic
-`Array.Traversable`.
+`Dict.apply`, `865251b` for `Array.Eq`, `17b9a6a` for generic
+`Array.Traversable`, and `648038e` for `Array.Ord`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.
