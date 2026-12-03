@@ -49,6 +49,21 @@ bicommutativity for any non-commutative medial magma (such as
 associative combination of `Ok` values, matching `Bastet.Option` and common
 FP ecosystems (`Haskell`, `PureScript`, `Cats`, `fp-ts`).
 
+### `Result.Many_Valued_Logic` algebras
+
+`Bastet.Result.Many_Valued_Logic.Heyting_Algebra`, `Involutive_Heyting_Algebra`,
+and `Boolean_Algebra` use `Quasireflexive_Eq` and `Quasireflexive_Ord`, which
+compare only the outer `Error`/`Ok` tag. `not` checks endpoints via
+`Ok.eq`/`Error.eq` and flips any intermediate `Ok(_)` value to
+`Error(Error.bottom)` and any intermediate `Error(_)` value to `Ok(Ok.top)`, so
+Heyting residuation, pseudocomplement, involution, and excluded middle hold
+under `Quasireflexive_Eq`/`Quasireflexive_Ord` for sub-algebras of any size
+(including nested `Many_Valued_Logic` instances). Under strict structural
+equality (`==`), `Bounded_Distributive_Lattice` and `pseudocomplement` hold
+generally, while `excluded_middle` (for any non-trivial `Ok`) and `involution`
+(when a sub-algebra has values strictly between `bottom` and `top`) hold only up
+to `Quasireflexive_Eq`.
+
 ### Date addition and ordering
 
 `Bastet.Date` adds timestamps as milliseconds since the Unix epoch. If a sum
