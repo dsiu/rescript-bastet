@@ -15,8 +15,33 @@ let fold_left = (f, initial, dict) =>
 
 external unsafe_from_object: 'a => dict<'b> = "%identity"
 
+// Preserve "__proto__" as an own data property on plain `{}` dicts instead of
+// invoking Object.prototype.__proto__ via `Dict.set` (`dict[key] = value`).
+// Scoping the `Object.defineProperty` external in a local module keeps it
+// unexported without `%%private` and compiles away completely.
 let insert: (string, 'a, dict<'a>) => dict<'a> = (key, value, dict) => {
-  Dict.set(dict, key, value)
+  if key == "__proto__" {
+    module P = {
+      @val
+      external define_property: (
+        dict<'a>,
+        string,
+        {"value": 'a, "writable": bool, "enumerable": bool, "configurable": bool},
+      ) => unit = "Object.defineProperty"
+    }
+    P.define_property(
+      dict,
+      key,
+      {
+        "value": value,
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+      },
+    )
+  } else {
+    Dict.set(dict, key, value)
+  }
   dict
 }
 
@@ -32,20 +57,15 @@ module type TRAVERSABLE_F = (A: APPLICATIVE) =>
 module Functor: FUNCTOR with type t<'a> = dict<'a> = {
   type t<'a> = dict<'a>
 
-  let map = (f, a) => {
-    let result = Dict.make()
-    a->Dict.keysToArray->Array.forEach(key => {
-      Dict.set(result, key, f(Dict.getUnsafe(a, key)))
-    })
-    result
-  }
+  let map = (f, a) =>
+    fold_left_keys((acc, key, value) => insert(key, f(value), acc), Dict.make(), a)
 }
 
 module Apply: APPLY with type t<'a> = dict<'a> = {
   include Functor
 
   let apply = (fn_array, a) =>
-    fold_left((acc, f) => merge(acc, map(f, a)), Obj.magic(Dict.make()), fn_array)
+    fold_left((acc, f) => merge(acc, map(f, a)), Dict.make(), fn_array)
 }
 
 module Alt: ALT with type t<'a> = dict<'a> = {
@@ -57,7 +77,7 @@ module Alt: ALT with type t<'a> = dict<'a> = {
 module Plus: PLUS with type t<'a> = dict<'a> = {
   include Alt
 
-  let empty = Obj.magic(Dict.make())
+  let empty = Obj.magic(Object.freeze(Object.make()))
 }
 
 module Foldable: FOLDABLE with type t<'a> = dict<'a> = {

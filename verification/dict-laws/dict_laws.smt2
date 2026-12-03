@@ -26,7 +26,7 @@
 
 (define-fun dict_empty ((key Key)) OptVal None)
 
-; Exact semantics of Bastet_Dict.merge(left, right) at any key (for normal non-__proto__ keys):
+; Exact semantics of Bastet_Dict.merge(left, right) at any string key (including "__proto__"):
 ; right is copied first, then left overwrites -> left wins when present, else right
 (define-fun merge_at ((left (Array Key OptVal)) (right (Array Key OptVal)) (key Key)) OptVal
   (ite ((_ is Some) (select left key))

@@ -12,13 +12,16 @@ A ReasonML/OCaml library for category theory and abstract algebra.
 See [documentation][1]
 
 `Bastet.Dict.merge(left, right)` returns a fresh dictionary of own enumerable
-string keys, with `left` winning on duplicate keys. Like map and folds, it
-ignores inherited properties and symbol keys.
+string keys (including `"__proto__"` as an own data property without mutating
+prototypes), with `left` winning on duplicate keys. Like map and folds, it
+ignores inherited properties and symbol keys. `Bastet.Dict.Plus.empty` is a
+frozen empty dictionary.
 
 `Bastet.Dict.Traversable` returns a fresh dictionary for each result of a
 branching applicative, such as `Bastet.List.Applicative`. Unlike upstream Bastet,
 the v12 port does not overwrite earlier results when later branches run.
-`Bastet.Dict.insert` still mutates its input.
+`Bastet.Dict.insert` still mutates its input (preserving `"__proto__"` as an
+own data property).
 
 ### Migrate `JsArray` and `JsFloat` to ReScript v12
 
