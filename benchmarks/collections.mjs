@@ -7,8 +7,8 @@ import { fromArray, toArray } from "@rescript/runtime/lib/es6/Stdlib_List.js";
 const sampleCount = 7;
 
 async function load(src) {
-  const [array, list, { ArrayF }, dict] = await Promise.all(
-    ["Array", "List", "Functors", "Dict"].map(name =>
+  const [array, list, option, { ArrayF }, dict] = await Promise.all(
+    ["Array", "List", "Option", "Functors", "Dict"].map(name =>
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
   );
@@ -17,7 +17,19 @@ async function load(src) {
   const listEq = list.Eq(equality);
   const traverseOption = ArrayF.Option.Traversable.traverse;
   const traverseList = ArrayF.List.Traversable.traverse;
-  return { array, list, arrayEq, listEq, traverseOption, traverseList, dict };
+  const genericTraverseOption = array.Traversable(option.Applicative).traverse;
+  const genericTraverseList = array.Traversable(list.Applicative).traverse;
+  return {
+    array,
+    list,
+    arrayEq,
+    listEq,
+    traverseOption,
+    traverseList,
+    genericTraverseOption,
+    genericTraverseList,
+    dict,
+  };
 }
 
 function workloads(size) {
@@ -132,6 +144,17 @@ function arrayTraversalWorkloads(size) {
     {
       name: "Array.traverse List",
       run: ({ traverseList }) => traverseList(choices, input),
+      expected: branches,
+      toArray,
+    },
+    {
+      name: "Array.Traversable Option",
+      run: ({ genericTraverseOption }) => genericTraverseOption(increment, input),
+      expected: input.map(increment),
+    },
+    {
+      name: "Array.Traversable List",
+      run: ({ genericTraverseList }) => genericTraverseList(choices, input),
       expected: branches,
       toArray,
     },

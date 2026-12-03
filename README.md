@@ -104,10 +104,11 @@ first and last element mismatches, and lengths that differ by one. Their sizes
 count the elements in the first input.
 
 The `Array.traverse` cases measure `Bastet.Functors.ArrayF.Option.Traversable`
-and `Bastet.Functors.ArrayF.List.Traversable`. The `Option` case succeeds.
-The `List` case has four two-way choices and one choice per remaining element,
-so every input size produces exactly 16 ordered results. The generic
-`Bastet.Array.Traversable` does not use this optimization.
+and `Bastet.Functors.ArrayF.List.Traversable`, and the `Array.Traversable` cases
+measure generic `Bastet.Array.Traversable` with `Option.Applicative` and
+`List.Applicative`. The `Option` case succeeds. The `List` case has four two-way
+choices and one choice per remaining element, so every input size produces
+exactly 16 ordered results.
 
 The `Dict.apply` cases vary the number of input keys independently of the
 number of functions. Every function sees the same keys, and the first
@@ -116,8 +117,9 @@ function's results win. The size column counts input keys.
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
 Use `e34ab1e` as the baseline for Array and List `flat_map` and `apply`,
-`69ef7d6` for `List.Eq`, `e053289` for `Array.traverse`, and `cd80e08` for
-`Dict.apply`. Use `865251b` for `Array.Eq`.
+`69ef7d6` for `List.Eq`, `e053289` for `Array.traverse`, `cd80e08` for
+`Dict.apply`, `865251b` for `Array.Eq`, and `17b9a6a` for generic
+`Array.Traversable`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.

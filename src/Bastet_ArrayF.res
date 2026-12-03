@@ -333,6 +333,17 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
       }
   }
 
+  @scope("Reflect") @val external has_index: (array<'a>, int) => bool = "has"
+
+  let rec find_prev_index = (xs, i) =>
+    if i < 0 {
+      -1
+    } else if has_index(xs, i) {
+      i
+    } else {
+      find_prev_index(xs, i - 1)
+    }
+
   module Traversable: TRAVERSABLE_F = (A: APPLICATIVE) => {
     type rec t<'a> = array<'a>
 
@@ -344,15 +355,26 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
 
     module I = Infix.Apply(A)
 
+    let prepend = x => suffix => list{x, ...suffix}
+    let finish = x => suffix => List.toArray(list{x, ...suffix})
+
     let traverse = (f, xs: array<'a>) => {
       open I
-      Array.reduceRight(xs, A.pure([]), (x, acc) => {
-        let ff = x => y => Alt.alt([x], y)
-        let ap = A.pure(ff)
-        let ap1 = \"<*>"(ap, f(acc))
-
-        \"<*>"(ap1, x)
-      })
+      let rec loop = (i, acc) => {
+        let fx = f(Array.getUnsafe(xs, i))
+        let next = find_prev_index(xs, i - 1)
+        if next < 0 {
+          \"<*>"(\"<*>"(A.pure(finish), fx), acc)
+        } else {
+          loop(next, \"<*>"(\"<*>"(A.pure(prepend), fx), acc))
+        }
+      }
+      let first = find_prev_index(xs, Array.length(xs) - 1)
+      if first < 0 {
+        A.pure([])
+      } else {
+        loop(first, A.pure(list{}))
+      }
     }
 
     module D = Default.Sequence({
