@@ -12,6 +12,8 @@ module A = Bastet_ArrayF.MakeWithFlatMap({
   let fold_left: (('a, 'b) => 'a, 'a, array<'b>) => 'a = (fn, init, xs) =>
     Array.reduce(xs, init, fn)
 
+  @send external slice_range: (array<'a>, float, float) => array<'a> = "slice"
+
   let rec concat_chunks = chunks => {
     let batch_size = 1024
     let count = Array.length(chunks)
@@ -19,10 +21,13 @@ module A = Bastet_ArrayF.MakeWithFlatMap({
       Array.concatMany([], chunks)
     } else {
       // Bound the variadic call without copying the growing output prefix.
-      let batches = Array.fromInitializer(~length=(count - 1) / batch_size + 1, i => {
-        let start = i * batch_size
-        let end = start + min(batch_size, count - start)
-        Array.concatMany([], Array.slice(chunks, ~start, ~end))
+      let batch_size_f = Int.toFloat(batch_size)
+      let count_f = Int.toFloat(count)
+      let batch_count = Math.ceil(count_f /. batch_size_f)->Float.toInt
+      let batches = Array.fromInitializer(~length=batch_count, i => {
+        let start = Int.toFloat(i) *. batch_size_f
+        let end = Math.min(count_f, start +. batch_size_f)
+        Array.concatMany([], slice_range(chunks, start, end))
       })
       concat_chunks(batches)
     }
