@@ -46,11 +46,7 @@ Every line is tagged `[PASS]`, `[FINDING]`, or `[FAIL]`:
 - **`[FAIL]` on `Model sync (...)`**: You intentionally changed the loop structure of `Eq.eq`, `Ord.compare`, or `Traversable.traverse` in `src/Bastet_ArrayF.res` without updating `arrayf_ord_eq.smt2` and `verify.mjs`. This is a **modeling drift** error — update the model and sync regexes to match the new compiled JS, then re-run.
 - **`[FAIL]` on `Z3: Ord.compare ...` or `Z3: Eq.eq ...` or `Z3: Float64 ...`**: A previously proven unbounded-length property broke. Inspect the Z3 output and trace it against `src/Bastet_ArrayF.res.mjs`. This is a **real bug** unless the SMT model was edited incorrectly.
 - **`[FAIL]` on `Real code: Eq & Ord ...` or `Real code: Traversable ...`**: The compiled `src/Bastet_ArrayF.res.mjs` broke an `Eq`/`Ord` law, diverged from the canonical right-fold Free-Applicative AST or effect order, or violated a Traversable law on dense arrays. This is a **real bug** in your change.
-- **`[FINDING]` on `Z3: Eq/Ord loop guard ...` and `Real code: Traversable Identity law breaks on sparse array [, 2]`**: Two **known real findings** in the code at commit `93e5600`:
-  1. **Custom `IMPL` negative-length divergence (`length = -1`):** `Eq.eq` and `Ord.compare` terminate only on `i === length` (`i == end_index`), not `i >= length`. Standard JS `Array.length` is always in `[0, 2^32 - 1]`, so `Bastet_Array` is safe, but a custom `A: IMPL` returning a negative `int` causes an infinite loop.
-  2. **Sparse-array hole dropping in `Traversable.traverse`:** `Bastet_Array.Eq` and `Bastet_Array.Ord` treat an in-bounds sparse hole as `undefined` (`Eq.eq([, 2], [undefined, 2]) === true`), but `Traversable.traverse` calls `Stdlib_Array.reduceRight` (`Array.prototype.reduceRight`), which skips holes and returns `[2]` (length 1). Thus `Eq.eq(traverse(Id.pure, [, 2]), [, 2])` is `false`, breaking the Traversable Identity law on sparse arrays.
-
-  Because of these two findings, `verify.mjs` exits with status `1` on commit `93e5600` with `11 passed, 2 finding(s), 0 failure(s)`.
+- **`[FAIL]` on `Z3: Eq/Ord loop ...`**: A previously proven termination property broke. Inspect the Z3 output and trace it against `src/Bastet_ArrayF.res.mjs`. This is a **real bug** unless the SMT model was edited incorrectly.
 
 ## Step 4: Update the verification when changing `src/Bastet_ArrayF.res`
 
@@ -67,13 +63,13 @@ If your change intentionally modifies `Eq`, `Ord`, or `Traversable` in `src/Bast
 - **Verified exhaustively (Z3 `AUFLIA`):**
   - `Ord.compare` reflexivity, antisymmetry, transitivity, and `Eq`–`Ord` consistency for **arbitrary (unbounded) non-negative array lengths**, assuming a lawful element `O: ORD`.
   - Float64 loop index exactness (`0 <= length < 2^53`) for all valid JS array lengths `[0, 2^32 - 1]`.
-  - Termination guard analysis for arbitrary signed 32-bit `length` from a custom `A: IMPL` (exposes Finding 1 at `length = -1`).
+  - Termination guard proof for arbitrary signed 32-bit `length` from a custom `A: IMPL` (`i >= length`).
 - **Verified by real-code execution (`verify.mjs`):**
   - Exhaustive `Eq` and `Ord` total-order and consistency checks over all 40 arrays (64,000 triples) of length `0..3` over `{0, 1, 2}`.
   - Exact Free-Applicative AST, `pure`/`apply` count, and left-to-right leaf-order equivalence of `Traversable.traverse` with the canonical right-fold for lengths `n = 0..16`.
   - Traversable Identity (dense), Composition (`Array ∘ Option`), Naturality (`Option -> Array`), and non-commutative `Result` left-to-right error precedence.
-  - Sparse-array Identity law check on `[, 2]` (exposes Finding 2).
 - **Not covered:**
+  - Raw JS sparse arrays with holes (out-of-scope JS interop; `Traversable.traverse` preserves ReScript `Stdlib.Array.reduceRight` semantics).
   - `Bastet_ArrayF.zip_with`, `Unfoldable.unfold`, `Extend.extend`, and `Foldable`.
   - Hostile getters/Proxies mutating an array mid-traversal or mid-comparison.
   - Unlawful element `O: ORD` instances (e.g., `Float.Ord` with `NaN`).

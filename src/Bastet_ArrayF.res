@@ -387,7 +387,7 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
       let length = A.length(xs)
       let end_index = Int.toFloat(length)
       let rec equal_from = i =>
-        i == end_index || (E.eq(get_at(xs, i), get_at(ys, i)) && equal_from(i +. 1.0))
+        i >= end_index || (E.eq(get_at(xs, i), get_at(ys, i)) && equal_from(i +. 1.0))
       length == A.length(ys) && equal_from(0.0)
     }
   }
@@ -402,7 +402,7 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
       | (length, _) =>
         let end_index = Int.toFloat(length)
         let rec compare_from = i =>
-          switch i == end_index {
+          switch i >= end_index {
           | true => #equal_to
           | false =>
             switch O.compare(get_at(xs, i), get_at(ys, i)) {

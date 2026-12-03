@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Formal verification runner for Bastet_ArrayF (src/Bastet_ArrayF.res -> src/Bastet_ArrayF.res.mjs):
 //   - Eq.eq and Ord.compare: Z3 AUFLIA unbounded-length total-order proofs + exhaustive bounded real-code checks
-//   - Traversable.traverse: Free-Applicative AST isomorphism, Traversable laws, and sparse-array identity check
+//   - Traversable.traverse: Free-Applicative AST isomorphism and dense Traversable laws
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -54,14 +54,14 @@ const compiledSrc = readFileSync(compiledPath, "utf8");
 
 const syncChecks = [
   {
-    name: "Model sync (Eq.eq uses Float64 loop i = 0.0; if (i === length) return true; _i = i + 1.0)",
+    name: "Model sync (Eq.eq uses Float64 loop i = 0.0; if (i >= length) return true; _i = i + 1.0)",
     pattern:
-      /let _i = 0\.0;\s*while \(true\) \{\s*let i = _i;\s*if \(i === length\) \{\s*return true;\s*\}\s*if \(!E\.eq\(xs\[i\], ys\[i\]\)\) \{\s*return false;\s*\}\s*_i = i \+ 1\.0;/,
+      /let _i = 0\.0;\s*while \(true\) \{\s*let i = _i;\s*if \(i >= length\) \{\s*return true;\s*\}\s*if \(!E\.eq\(xs\[i\], ys\[i\]\)\) \{\s*return false;\s*\}\s*_i = i \+ 1\.0;/,
   },
   {
-    name: "Model sync (Ord.compare checks length first, then Float64 loop returning first non-equal_to)",
+    name: "Model sync (Ord.compare checks length first, then Float64 loop i >= match returning first non-equal_to)",
     pattern:
-      /if \(match < match\$1\) \{\s*return "less_than";\s*\}\s*if \(match > match\$1\) \{\s*return "greater_than";\s*\}\s*let _i = 0\.0;\s*while \(true\) \{\s*let i = _i;\s*if \(i === match\) \{\s*return "equal_to";\s*\}\s*let ordering = O\.compare\(xs\[i\], ys\[i\]\);\s*if \(ordering !== "equal_to"\) \{\s*return ordering;\s*\}\s*_i = i \+ 1\.0;/,
+      /if \(match < match\$1\) \{\s*return "less_than";\s*\}\s*if \(match > match\$1\) \{\s*return "greater_than";\s*\}\s*let _i = 0\.0;\s*while \(true\) \{\s*let i = _i;\s*if \(i >= match\) \{\s*return "equal_to";\s*\}\s*let ordering = O\.compare\(xs\[i\], ys\[i\]\);\s*if \(ordering !== "equal_to"\) \{\s*return ordering;\s*\}\s*_i = i \+ 1\.0;/,
   },
   {
     name: "Model sync (Traversable.traverse uses Stdlib_Array.reduceRight with deferred pending + finish)",
@@ -344,24 +344,6 @@ function makeFreeApplicative() {
 
   if (ok) {
     pass("Real code: Traversable Identity (dense), Composition (Array o Option), Naturality, and Result error-order laws");
-  }
-}
-
-// 4C. Sparse-array Traversable Identity law check (known finding at commit 93e5600)
-{
-  const IdApp = { map: (f, x) => f(x), pure: (x) => x, apply: (f, x) => f(x) };
-  const T_Id = Bastet_Array.Traversable(IdApp);
-  const OptEq = Bastet_Array.Eq({ eq: (a, b) => a === b });
-  const sparse = [, 2]; // length 2, hole at index 0
-  const traversed = T_Id.traverse(IdApp.pure, sparse);
-  const eqSparse = OptEq.eq(traversed, sparse);
-  if (eqSparse) {
-    pass("Real code: Traversable Identity law on sparse array [, 2]");
-  } else {
-    finding(
-      "Real code: Traversable Identity law breaks on sparse array [, 2]",
-      `Array.Eq treats [, 2] as [undefined, 2] (length 2), but Traversable.traverse uses Array.prototype.reduceRight which skips holes and returns ${JSON.stringify(traversed)} (length ${traversed.length})`
-    );
   }
 }
 

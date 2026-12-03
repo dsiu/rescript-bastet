@@ -122,15 +122,15 @@
 
 ; ---------------------------------------------------------------------------
 ; Check 6: Loop termination for arbitrary custom IMPL returning signed 32-bit int
-; Eq.eq and Ord.compare stop only on `i === length` (equality, not `i >= length`).
-; A custom IMPL returning length < 0 makes `i = 0.0, 1.0, 2.0, ...` never hit length.
-; Expected on commit 93e5600: SAT (FINDING for negative custom IMPL length)
+; Eq.eq and Ord.compare stop on `i >= length`.
+; For any signed 32-bit int `len`, there exists a non-negative step `step >= 0`
+; such that `step >= len` (e.g. step = 0 when len <= 0, step = len when len > 0).
+; Expected: UNSAT (loop always terminates)
 ; ---------------------------------------------------------------------------
 (echo "CHECK_6_CUSTOM_IMPL_NEGATIVE_LENGTH")
 (push)
 (declare-const len Int)
 (assert (and (<= (- 2147483648) len) (<= len 2147483647)))
-(assert (forall ((step Int)) (=> (>= step 0) (distinct step len))))
+(assert (forall ((step Int)) (=> (>= step 0) (< step len))))
 (check-sat)
-(get-value (len))
 (pop)
