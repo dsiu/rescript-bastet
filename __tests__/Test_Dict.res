@@ -381,5 +381,79 @@ describe("Dict", () => {
         )
       },
     )
+    it("should handle empty and single-key dicts with fresh outputs", () => {
+      module Pair_App = {
+        type t<'a> = ('a, 'a)
+        let map = (f, (a, b)) => (f(a), f(b))
+        let apply = ((f, g), (a, b)) => (f(a), g(b))
+        let pure = a => (a, a)
+      }
+      module Pair_Traversable = Dict.Traversable(Pair_App)
+      let (left_empty, right_empty) = Pair_Traversable.traverse(v => (v, v), Stdlib_Dict.make())
+      let single = T.traverse(v => Some(v * 2), dict{"only": 7})
+      let single_none = T.traverse(_ => None, dict{"only": 7})
+      to_be(
+        (false, [], Some([("only", 14)]), None),
+        expect((
+          left_empty === right_empty,
+          Stdlib_Dict.toArray(left_empty),
+          Option.Functor.map(Stdlib_Dict.toArray, single),
+          single_none,
+        )),
+        ...
+      )
+    })
+    it("should preserve key order, effect order, callback order, and branch independence across batch boundaries", () => {
+      module Writer_Traversable = Dict.Traversable(Tuple.Applicative(String.Monoid))
+      let input = dict{"k1": 1, "k2": 2, "k3": 3, "k4": 4, "k5": 5, "k6": 6}
+      let calls = []
+      let (log, written) = Writer_Traversable.traverse(v => {
+        Stdlib_Array.push(calls, v)
+        (Stdlib_Int.toString(v) ++ "-", v * 10)
+      }, input)
+      let branches = List_Traversable.traverse(
+        v => v == 2 || v == 5 ? list{v, -v} : list{v},
+        input,
+      )
+      let branch_entries = branches->Stdlib_List.map(Stdlib_Dict.toArray)
+      let after_mutation = switch branches {
+      | list{first, ...rest} =>
+        Stdlib_Dict.set(first, "k1", 999)
+        rest->Stdlib_List.map(d => Stdlib_Dict.get(d, "k1"))
+      | list{} => list{}
+      }
+      let expected_branches = list{
+        [("k1", 1), ("k2", 2), ("k3", 3), ("k4", 4), ("k5", 5), ("k6", 6)],
+        [("k1", 1), ("k2", 2), ("k3", 3), ("k4", 4), ("k5", -5), ("k6", 6)],
+        [("k1", 1), ("k2", -2), ("k3", 3), ("k4", 4), ("k5", 5), ("k6", 6)],
+        [("k1", 1), ("k2", -2), ("k3", 3), ("k4", 4), ("k5", -5), ("k6", 6)],
+      }
+      to_be(
+        (
+          "1-2-3-4-5-6-",
+          [("k1", 10), ("k2", 20), ("k3", 30), ("k4", 40), ("k5", 50), ("k6", 60)],
+          [1, 2, 3, 4, 5, 6],
+          expected_branches,
+          list{Some(1), Some(1), Some(1)},
+        ),
+        expect((log, Stdlib_Dict.toArray(written), calls, branch_entries, after_mutation)),
+        ...
+      )
+    })
+    it("should ignore inherited and symbol keys and read each value when its callback runs", () => {
+      let input: dict<int> = %raw(`Object.assign(Object.create({inherited: 99}), {first: 1, second: 2, [Symbol("sym")]: 3})`)
+      let trace = []
+      let output = T.traverse(value => {
+        Stdlib_Array.push(trace, value)
+        Stdlib_Dict.set(input, "second", 20)
+        Stdlib_Dict.set(input, "added", 30)
+        Some(value * 10)
+      }, input)
+      to_be(
+        (Some([("first", 10), ("second", 200)]), [1, 20]),
+        expect((Option.Functor.map(Stdlib_Dict.toArray, output), trace)),
+        ...
+      )
+    })
   })
 })

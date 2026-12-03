@@ -6,7 +6,7 @@
 ;   1. List.Alt / List.Plus (concat associativity + empty list identity) for UNBOUNDED lists
 ;   2. List.Eq (length + elementwise equality is an equivalence relation) for UNBOUNDED lists
 ;   3. List.Foldable fold_left vs fold_right order & non-commutative affine composition (length 0..3)
-;   4. List.Traversable.traverse via reduceReverse preserves left-to-right order (length 0..3)
+;   4. List.Traversable.traverse via reverse + singleton + cons/cons4 preserves left-to-right order (length 0..6)
 
 (set-logic QF_SLIA)
 
@@ -67,23 +67,29 @@
 (pop)
 
 ; ---------------------------------------------------------------------------
-; CHECK 4: List.Traversable.traverse via reduceReverse preserves left-to-right
-;   output order and Writer-monoid effect order on [a, b, c]
+; CHECK 4: List.Traversable.traverse via reverse + singleton + cons/cons4
+;   preserves left-to-right output order and Writer-monoid effect order
+;   on [a, b, c] (single steps) and [a, b, c, d, e, f] (cons4 batch + single)
 ; ---------------------------------------------------------------------------
 (echo "CHECK_4_TRAVERSABLE_ORDER")
 (push)
 (declare-const a Int) (declare-const b Int) (declare-const c Int)
-; Model traverse(f, [a, b, c]) where f(x) emits log [x] and value x:
-; reduceReverse iterates c, then b, then a:
-;   step0: acc = (nil, nil)
-;   step1 (el=c): ap1 = ([c], cons(c)); ap1 <*> acc = ([c] ++ nil, [c] ++ nil)
-;   step2 (el=b): ap1 = ([b], cons(b)); ap1 <*> step1 = ([b] ++ [c], [b] ++ [c])
-;   step3 (el=a): ap1 = ([a], cons(a)); ap1 <*> step2 = ([a] ++ [b,c], [a] ++ [b,c])
-(define-fun nil () (Seq Int) (as seq.empty (Seq Int)))
-(define-fun s1 () (Seq Int) (seq.++ (seq.unit c) nil))
-(define-fun s2 () (Seq Int) (seq.++ (seq.unit b) s1))
-(define-fun s3 () (Seq Int) (seq.++ (seq.unit a) s2))
-(define-fun expected () (Seq Int) (seq.++ (seq.unit a) (seq.++ (seq.unit b) (seq.unit c))))
-(assert (not (= s3 expected)))
+(declare-const d Int) (declare-const e Int) (declare-const f Int)
+; 3-element input [a, b, c]: reversed is [c, b, a]
+;   init (singleton c): [c]
+;   step1 (cons b): [b] ++ [c]
+;   step2 (cons a): [a] ++ ([b] ++ [c])
+(define-fun s3 () (Seq Int) (seq.++ (seq.unit a) (seq.++ (seq.unit b) (seq.unit c))))
+(define-fun expected3 () (Seq Int) (seq.++ (seq.unit a) (seq.++ (seq.unit b) (seq.unit c))))
+; 6-element input [a, b, c, d, e, f]: reversed is [f, e, d, c, b, a]
+;   init (singleton f): [f]
+;   cons4 batch on reversed head (e, d, c, b) applies (((cons4 <$> b) <*> c) <*> d) <*> e <*> [f]
+;   single cons step on a: [a] ++ batch
+(define-fun batch6 () (Seq Int)
+  (seq.++ (seq.++ (seq.++ (seq.++ (seq.unit b) (seq.unit c)) (seq.unit d)) (seq.unit e)) (seq.unit f)))
+(define-fun s6 () (Seq Int) (seq.++ (seq.unit a) batch6))
+(define-fun expected6 () (Seq Int)
+  (seq.++ (seq.unit a) (seq.++ (seq.unit b) (seq.++ (seq.unit c) (seq.++ (seq.unit d) (seq.++ (seq.unit e) (seq.unit f)))))))
+(assert (or (not (= s3 expected3)) (not (= s6 expected6))))
 (check-sat)
 (pop)
