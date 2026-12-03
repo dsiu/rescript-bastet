@@ -80,6 +80,20 @@ order over all IEEE-754 floats with `NaN` ordered before all non-`NaN` values
 infinities (`+Infinity` with `+Infinity`, `-Infinity` with `-Infinity`) whenever
 `tolerance >= 0.0`.
 
+### `Int.Euclidean_Ring` 32-bit `min_int` boundary
+
+`Bastet.Int.Euclidean_Ring.degree` returns `|a|` for signed 32-bit integers
+other than `min_int` (`-2147483648`), and clamps `degree(min_int)` to `max_int`
+(`2147483647`) so `degree(a) >= 0` holds for all `2^32` signed 32-bit `int`
+values.
+
+Because a 32-bit `degree: int => int` cannot strictly separate `|min_int| = 2^31`
+from `max_int = 2^31 - 1`, `Euclidean_Ring.remainder` (`r == 0 || degree(r) < degree(b)`)
+holds for every non-zero divisor `b != min_int` and for `b == min_int` whenever
+`|a| != max_int`. At the two 32-bit saturation boundary pairs
+`(2147483647, -2147483648)` and `(-2147483647, -2147483648)`, `r == a` and
+`degree(r) == degree(b) == max_int`.
+
 ### Equality and ordering comparators
 
 Custom `EQ.eq` and `ORD.compare` implementations must be pure. They must not
