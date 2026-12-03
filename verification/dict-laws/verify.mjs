@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+// Formal verification runner for Bastet_Dict (src/Bastet_Dict.res -> src/Bastet_Dict.res.mjs).
+// Combines:
+//   1. Code-to-model sync checks on src/Bastet_Dict.res.mjs
+//   2. Z3 unbounded-key-set proofs of Alt associativity, Plus identity, Alt distributivity, Plus annihilation
+//   3. Real-code checks for Apply, Traversable (including non-commutative Array aliasing),
+//      __proto__ prototype-pollution/key-loss, and Plus.empty shared-mutable-singleton check
+
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import * as Bastet_Dict from "../../src/Bastet_Dict.res.mjs";
+import * as Bastet_Array from "../../src/Bastet_Array.res.mjs";
+import * as Bastet_Option from "../../src/Bastet_Option.res.mjs";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(__dirname, "../..");
+const compiledPath = resolve(repoRoot, "src/Bastet_Dict.res.mjs");
+const smtPath = resolve(__dirname, "dict_laws.smt2");
+
+let passed = 0;
+let findings = 0;
+let failed = 0;
+
+function pass(label, detail = "") {
+  passed += 1;
+  console.log(`[PASS]    ${label}${detail ? ` — ${detail}` : ""}`);
+}
+
+function finding(label, detail = "") {
+  findings += 1;
+  console.log(`[FINDING] ${label}${detail ? ` — ${detail}` : ""}`);
+}
+
+function fail(label, detail = "") {
+  failed += 1;
+  console.log(`[FAIL]    ${label}${detail ? ` — ${detail}` : ""}`);
+}
+
+function dictEqual(a, b) {
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  if (ka.length !== kb.length) return false;
+  for (let i = 0; i < ka.length; i++) {
+    if (ka[i] !== kb[i]) return false;
+    if (a[ka[i]] !== b[kb[i]]) return false;
+  }
+  return Object.getPrototypeOf(a) === Object.getPrototypeOf(b);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Code-to-model sync checks on src/Bastet_Dict.res.mjs
+// ---------------------------------------------------------------------------
+const compiledSrc = readFileSync(compiledPath, "utf8");
+
+const syncChecks = [
+  {
+    name: "Model sync (insert mutates dict[key] = value and returns dict)",
+    pattern: /function insert\(key, value, dict\)\s*\{\s*dict\[key\] = value;\s*return dict;\s*\}/,
+  },
+  {
+    name: "Model sync (merge folds right into {}, then left into result)",
+    pattern:
+      /function merge\(left, right\)\s*\{\s*let add = \(dict, key, value\) => insert\(key, value, dict\);\s*let result = fold_left_keys\(add, \{\}, right\);\s*return fold_left_keys\(add, result, left\);\s*\}/,
+  },
+  {
+    name: "Model sync (Functor.map allocates {} and assigns result[key] = f(a[key]))",
+    pattern:
+      /function map\(f, a\)\s*\{\s*let result = \{\};\s*Object\.keys\(a\)\.forEach\(key => \{\s*result\[key\] = f\(a\[key\]\);\s*\}\);\s*return result;\s*\}/,
+  },
+  {
+    name: "Model sync (Plus.empty is a module-level {} literal)",
+    pattern: /let empty = \{\};\s*let Plus = \{\s*map:\s*map,\s*alt:\s*merge,\s*empty:\s*empty\s*\};/,
+  },
+];
+
+for (const check of syncChecks) {
+  if (check.pattern.test(compiledSrc)) {
+    pass(check.name);
+  } else {
+    fail(
+      check.name,
+      "src/Bastet_Dict.res.mjs no longer matches the verified model; update dict_laws.smt2 and verify.mjs"
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Z3 unbounded-key-set proofs
+// ---------------------------------------------------------------------------
+let z3Out;
+try {
+  z3Out = execFileSync("z3", [smtPath], { encoding: "utf8" });
+} catch (err) {
+  if (err.code === "ENOENT") {
+    fail("Z3 execution", "z3 binary not found on PATH (install with `brew install z3`)");
+    process.exit(1);
+  }
+  z3Out = (err.stdout ?? "") + (err.stderr ?? "");
+}
+
+const sections = {};
+let current = null;
+for (const rawLine of z3Out.split(/\r?\n/)) {
+  const line = rawLine.trim();
+  if (!line) continue;
+  if (line.startsWith("CHECK_")) {
+    current = line;
+    sections[current] = [];
+  } else if (current) {
+    sections[current].push(line);
+  }
+}
+
+function checkStatus(key) {
+  const lines = sections[key] ?? [];
+  return { status: lines[0] ?? "missing", rest: lines.slice(1).join(" ") };
+}
+
+const mustBeUnsat = [
+  ["CHECK_1_ALT_ASSOCIATIVITY", "Z3: Alt associativity merge(merge(a, b), c) == merge(a, merge(b, c)) for arbitrary key sets"],
+  ["CHECK_2_PLUS_IDENTITY", "Z3: Plus left & right identity merge(empty, a) == a == merge(a, empty) for arbitrary key sets"],
+  ["CHECK_3_ALT_DISTRIBUTIVITY", "Z3: Alt distributivity map(f, merge(a, b)) == merge(map(f, a), map(f, b)) for arbitrary key sets"],
+  ["CHECK_4_PLUS_ANNIHILATION", "Z3: Plus annihilation map(f, empty) == empty for arbitrary key sets"],
+];
+
+for (const [key, label] of mustBeUnsat) {
+  const { status, rest } = checkStatus(key);
+  if (status === "unsat") {
+    pass(label, "proven exhaustively (unsat)");
+  } else {
+    fail(label, `expected unsat, got ${status} ${rest}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Real-code checks: Alt, Plus, Apply, Traversable (branch isolation)
+// ---------------------------------------------------------------------------
+{
+  const a = { x: 1, y: 2 };
+  const b = { y: 20, z: 30 };
+  const c = { x: 100, w: 400 };
+  const f = (n) => n * 2 + 1;
+
+  const altAssoc = dictEqual(
+    Bastet_Dict.Alt.alt(Bastet_Dict.Alt.alt(a, b), c),
+    Bastet_Dict.Alt.alt(a, Bastet_Dict.Alt.alt(b, c))
+  );
+  const altDist = dictEqual(
+    Bastet_Dict.Functor.map(f, Bastet_Dict.Alt.alt(a, b)),
+    Bastet_Dict.Alt.alt(Bastet_Dict.Functor.map(f, a), Bastet_Dict.Functor.map(f, b))
+  );
+  const plusId =
+    dictEqual(Bastet_Dict.Alt.alt(Bastet_Dict.Plus.empty, a), a) &&
+    dictEqual(Bastet_Dict.Alt.alt(a, Bastet_Dict.Plus.empty), a);
+
+  // Apply associative composition: compose <$> u <*> v <*> w == u <*> (v <*> w)
+  const compose = (f1) => (g1) => (x) => f1(g1(x));
+  const u = { f1: (x) => x + 1, f2: (x) => x + 10 };
+  const v = { g1: (x) => x * 2, g2: (x) => x * 3 };
+  const w = { k1: 5, k2: 7 };
+  const lhsApply = Bastet_Dict.Apply.apply(
+    Bastet_Dict.Apply.apply(Bastet_Dict.Functor.map(compose, u), v),
+    w
+  );
+  const rhsApply = Bastet_Dict.Apply.apply(u, Bastet_Dict.Apply.apply(v, w));
+  const applyAssoc = dictEqual(lhsApply, rhsApply);
+
+  if (altAssoc && altDist && plusId && applyAssoc) {
+    pass("Real code: Alt associativity/distributivity, Plus identity, and Apply associative composition on normal keys");
+  } else {
+    fail(
+      "Real code: Dict Alt/Plus/Apply laws failed",
+      JSON.stringify({ altAssoc, altDist, plusId, applyAssoc })
+    );
+  }
+}
+
+// Traversable(Array) branch isolation (ensuring branches do not alias the same mutable Dict)
+{
+  const T_Arr = Bastet_Dict.Traversable(Bastet_Array.Applicative);
+  const T_Opt = Bastet_Dict.Traversable(Bastet_Option.Applicative);
+  const branches = T_Arr.traverse((n) => [n, n + 10], { a: 1, b: 2 });
+  const expected = [
+    { a: 1, b: 2 },
+    { a: 1, b: 12 },
+    { a: 11, b: 2 },
+    { a: 11, b: 12 },
+  ];
+  const isolated =
+    branches.length === 4 &&
+    branches.every((d, i) => dictEqual(d, expected[i])) &&
+    new Set(branches).size === 4;
+  const optOk = dictEqual(T_Opt.traverse((n) => n * 2, { a: 1, b: 2 }), { a: 2, b: 4 });
+  if (isolated && optOk) {
+    pass("Real code: Traversable(Array) produces 4 unaliased dict branches & Traversable(Option) matches");
+  } else {
+    fail("Real code: Traversable(Array/Option) failed", JSON.stringify({ branches, isolated, optOk }));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Real-code security / soundness findings
+// ---------------------------------------------------------------------------
+
+// Finding 1: __proto__ own key is silently dropped & installed as prototype by map, merge, and traverse
+{
+  const d = JSON.parse('{"__proto__": {"leaked": 1}, "a": 2}');
+  const mapped = Bastet_Dict.Functor.map((v) => v, d);
+  const merged = Bastet_Dict.Alt.alt(d, Bastet_Dict.Plus.empty);
+  const IdApp = { map: (f, x) => f(x), pure: (x) => x, apply: (f, x) => f(x) };
+  const traversed = Bastet_Dict.Traversable(IdApp).traverse((x) => x, d);
+
+  const mapDropsProto = !Object.prototype.hasOwnProperty.call(mapped, "__proto__") && mapped.leaked === 1;
+  const mergeDropsProto = !Object.prototype.hasOwnProperty.call(merged, "__proto__") && merged.leaked === 1;
+  const travDropsProto = !Object.prototype.hasOwnProperty.call(traversed, "__proto__") && traversed.leaked === 1;
+
+  if (!mapDropsProto && !mergeDropsProto && !travDropsProto) {
+    pass("Real code: __proto__ own key preserved without prototype mutation in map, merge, and traverse");
+  } else {
+    finding(
+      "Real code: __proto__ own key is dropped and installed as prototype in map, merge, and traverse",
+      `JSON.parse('{"__proto__":{"leaked":1},"a":2}') loses "__proto__" own key and leaks .leaked===1 via prototype (map=${mapDropsProto}, merge=${mergeDropsProto}, traverse=${travDropsProto})`
+    );
+  }
+}
+
+// Finding 2: Plus.empty is a shared mutable singleton {} (check non-destructively via Object.isFrozen)
+{
+  const isProtected = Object.isFrozen(Bastet_Dict.Plus.empty);
+  if (isProtected) {
+    pass("Real code: Plus.empty is frozen against accidental mutation via Bastet_Dict.insert");
+  } else {
+    finding(
+      "Real code: Plus.empty is a shared mutable {} singleton",
+      "Object.isFrozen(Bastet_Dict.Plus.empty) === false; calling Bastet_Dict.insert(k, v, Bastet_Dict.Plus.empty) mutates Plus.empty globally for all callers"
+    );
+  }
+}
+
+console.log(`\nSummary: ${passed} passed, ${findings} finding(s), ${failed} failure(s)`);
+process.exit(failed > 0 || findings > 0 ? 1 : 0);
