@@ -25,6 +25,7 @@ module ArbitraryInt: Test.ARBITRARY with type t = int and type arbitrary<'a> = a
 }
 
 module TestInt = Test.Int(MochaI.Test, JsVerifyI.Quickcheck, ArbitraryInt)
+module VerifyEuclideanRing = Verify.Compare.Euclidean_Ring(Int.Euclidean_Ring, Int.Eq)
 
 describe("Int", () => {
   MochaI.run(TestInt.suites)
@@ -36,4 +37,36 @@ describe("Int", () => {
       ...
     )
   )
+
+  it("clamps Euclidean_Ring.degree at min_int so degree is always non-negative", () => {
+    let minInt = Int.Bounded.bottom
+    let maxInt = Int.Bounded.top
+    to_be(
+      (maxInt, maxInt, 0, maxInt, true),
+      expect((
+        Int.Euclidean_Ring.degree(minInt),
+        Int.Euclidean_Ring.degree(-maxInt),
+        Int.Euclidean_Ring.degree(0),
+        Int.Euclidean_Ring.degree(maxInt),
+        VerifyEuclideanRing.non_negative_degree(minInt),
+      )),
+      ...
+    )
+  })
+
+  it("satisfies Euclidean_Ring.remainder at min_int except the 32-bit saturation ceiling", () => {
+    let minInt = Int.Bounded.bottom
+    let maxInt = Int.Bounded.top
+    to_be(
+      (true, true, true, false, false),
+      expect((
+        VerifyEuclideanRing.remainder(-1, minInt),
+        VerifyEuclideanRing.remainder(minInt, minInt),
+        VerifyEuclideanRing.remainder(maxInt - 1, minInt),
+        VerifyEuclideanRing.remainder(maxInt, minInt),
+        VerifyEuclideanRing.remainder(-maxInt, minInt),
+      )),
+      ...
+    )
+  })
 })

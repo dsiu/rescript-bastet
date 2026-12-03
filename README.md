@@ -12,13 +12,16 @@ A ReasonML/OCaml library for category theory and abstract algebra.
 See [documentation][1]
 
 `Bastet.Dict.merge(left, right)` returns a fresh dictionary of own enumerable
-string keys, with `left` winning on duplicate keys. Like map and folds, it
-ignores inherited properties and symbol keys.
+string keys (including `"__proto__"` as an own data property without mutating
+prototypes), with `left` winning on duplicate keys. Like map and folds, it
+ignores inherited properties and symbol keys. `Bastet.Dict.Plus.empty` is a
+frozen empty dictionary.
 
 `Bastet.Dict.Traversable` returns a fresh dictionary for each result of a
 branching applicative, such as `Bastet.List.Applicative`. Unlike upstream Bastet,
 the v12 port does not overwrite earlier results when later branches run.
-`Bastet.Dict.insert` still mutates its input.
+`Bastet.Dict.insert` still mutates its input (preserving `"__proto__"` as an
+own data property).
 
 ### Migrate `JsArray` and `JsFloat` to ReScript v12
 
@@ -46,6 +49,21 @@ bicommutativity for any non-commutative medial magma (such as
 associative combination of `Ok` values, matching `Bastet.Option` and common
 FP ecosystems (`Haskell`, `PureScript`, `Cats`, `fp-ts`).
 
+### `Result.Many_Valued_Logic` algebras
+
+`Bastet.Result.Many_Valued_Logic.Heyting_Algebra`, `Involutive_Heyting_Algebra`,
+and `Boolean_Algebra` use `Quasireflexive_Eq` and `Quasireflexive_Ord`, which
+compare only the outer `Error`/`Ok` tag. `not` checks endpoints via
+`Ok.eq`/`Error.eq` and flips any intermediate `Ok(_)` value to
+`Error(Error.bottom)` and any intermediate `Error(_)` value to `Ok(Ok.top)`, so
+Heyting residuation, pseudocomplement, involution, and excluded middle hold
+under `Quasireflexive_Eq`/`Quasireflexive_Ord` for sub-algebras of any size
+(including nested `Many_Valued_Logic` instances). Under strict structural
+equality (`==`), `Bounded_Distributive_Lattice` and `pseudocomplement` hold
+generally, while `excluded_middle` (for any non-trivial `Ok`) and `involution`
+(when a sub-algebra has values strictly between `bottom` and `top`) hold only up
+to `Quasireflexive_Eq`.
+
 ### `Option.Quasigroup` and `Option.Loop` removed
 
 Unlike upstream Bastet, `Bastet.Option` does not expose `Quasigroup`, `Loop`,
@@ -53,13 +71,24 @@ Unlike upstream Bastet, `Bastet.Option` does not expose `Quasigroup`, `Loop`,
 corresponding `Quasigroup` instantiations (`Int.Additive.Quasigroup`,
 `Int.Multiplicative.Quasigroup`, `Int.Subtractive`,
 `Float.Additive.Quasigroup`, `Float.Multiplicative.Quasigroup`,
-`Float.Subtractive`, and `Float.Divisive`). Because `Option.Magma.append`
-adjoins `None` as a fresh identity element, any inner quasigroup with an
-identity (or any neutral pair `a <:> e = a`, such as `Bastet.Int.Additive` or
-`Bastet.Int.Subtractive` with `0`) violates cancellativity:
-`Some(a) <:> Some(e) == Some(a) == Some(a) <:> None` while `Some(e) != None`.
-Use `Bastet.Option.Semigroup` or `Bastet.Option.Monoid` instead, matching
-common FP ecosystems (`Haskell`, `PureScript`, `Cats`, `fp-ts`).
+`Float.Subtractive`, and `Float.Divisive`).
+
+- **Decision (algebra / category theory):** `Option` (`S -> S + 1`) freely
+  adjoins `None` as a fresh unit element, which is the standard left adjoint
+  lifting a `Semigroup` to a `Monoid`. It cannot lift a `Quasigroup` or `Loop`
+  because any inner quasigroup with an identity or neutral pair `a <:> e = a`
+  (such as `Bastet.Int.Additive` or `Bastet.Int.Subtractive` with `0`, and
+  every non-empty `Loop`) violates cancellativity:
+  `Some(a) <:> Some(e) == Some(a) == Some(a) <:> None` while `Some(e) != None`.
+  This matches `Result.Medial_Magma` and common FP ecosystems (`Haskell`,
+  `PureScript`, `Cats`, `fp-ts`), which provide `Monoid` for `Option`/`Maybe`
+  but omit `Quasigroup`/`Loop`.
+- **Implication & migration:** This is a breaking API removal relative to
+  upstream Bastet. Callers combining `option<'a>` values should use
+  `Bastet.Option.Semigroup` or `Bastet.Option.Monoid` (and
+  `Bastet.Functors.OptionF.*.Semigroup` / `Monoid`) instead; callers that need
+  cancellative/invertible operations should operate on the unwrapped inner
+  quasigroup/loop directly.
 
 ### Date addition and ordering
 
@@ -73,6 +102,38 @@ earlier.
 `Bastet.Date.Ord` orders invalid dates after valid dates. Two invalid dates
 compare equal, including under `Bastet.Date.Eq`. Valid dates still compare
 by their timestamps.
+
+### Float ordering, bounds, and approximate equality
+
+`Bastet.Float.Ord` delegates to ReScript's `Float.compare`, defining a total
+order over all IEEE-754 floats with `NaN` ordered before all non-`NaN` values
+(including `-Infinity`). Two `NaN` values compare equal under both
+`Bastet.Float.Ord` and `Bastet.Float.Eq`; `-0.0` and `+0.0` also compare equal.
+(Note: `Bastet.Date.Ord` orders invalid dates greatest.)
+
+`Bastet.Float.Bounded` brackets all finite floats with
+`bottom = -.Float.Constants.maxValue` (`-Number.MAX_VALUE`) and
+`top = Float.Constants.maxValue` (`Number.MAX_VALUE`). Non-finite floats
+(`-Infinity`, `+Infinity`, `NaN`) fall outside these finite bounds.
+
+`Bastet.Float.approximately_equal(~tolerance, a, b)` returns `false` when
+`tolerance < 0.0` or any argument is `NaN`, and returns `true` for equal
+infinities (`+Infinity` with `+Infinity`, `-Infinity` with `-Infinity`) whenever
+`tolerance >= 0.0`.
+
+### `Int.Euclidean_Ring` 32-bit `min_int` boundary
+
+`Bastet.Int.Euclidean_Ring.degree` returns `|a|` for signed 32-bit integers
+other than `min_int` (`-2147483648`), and clamps `degree(min_int)` to `max_int`
+(`2147483647`) so `degree(a) >= 0` holds for all `2^32` signed 32-bit `int`
+values.
+
+Because a 32-bit `degree: int => int` cannot strictly separate `|min_int| = 2^31`
+from `max_int = 2^31 - 1`, `Euclidean_Ring.remainder` (`r == 0 || degree(r) < degree(b)`)
+holds for every non-zero divisor `b != min_int` and for `b == min_int` whenever
+`|a| != max_int`. At the two 32-bit saturation boundary pairs
+`(2147483647, -2147483648)` and `(-2147483647, -2147483648)`, `r == a` and
+`degree(r) == degree(b) == max_int`.
 
 ### Equality and ordering comparators
 

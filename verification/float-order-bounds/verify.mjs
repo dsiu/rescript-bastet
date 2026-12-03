@@ -3,7 +3,7 @@
 // Combines:
 //   1. Code-to-model sync checks on src/Bastet_Float.res.mjs
 //   2. Z3 QF_FP exhaustive proofs over all 2^64 IEEE-754 Float64 bit patterns
-//   3. Real-code replay of boundary values and Z3 findings against Bastet_Float & Bastet_Verify
+//   3. Real-code replay of boundary values (incl. NaN and +/-Infinity) against Bastet_Float & Bastet_Verify
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -27,11 +27,6 @@ function pass(label, detail = "") {
   console.log(`[PASS]    ${label}${detail ? ` — ${detail}` : ""}`);
 }
 
-function finding(label, detail = "") {
-  findings += 1;
-  console.log(`[FINDING] ${label}${detail ? ` — ${detail}` : ""}`);
-}
-
 function fail(label, detail = "") {
   failed += 1;
   console.log(`[FAIL]    ${label}${detail ? ` — ${detail}` : ""}`);
@@ -44,16 +39,24 @@ const compiledSrc = readFileSync(compiledPath, "utf8");
 
 const syncChecks = [
   {
-    name: "Model sync (approximately_equal is Math.abs(a - b) <= tolerance)",
-    pattern: /function approximately_equal\(tolerance, a, b\)\s*\{\s*return Math\.abs\(a - b\) <= tolerance;\s*\}/,
+    name: "Model sync (approximately_equal checks tolerance >= 0.0 && (a === b || Math.abs(a - b) <= tolerance))",
+    pattern:
+      /function approximately_equal\(tolerance, a, b\)\s*\{\s*if \(tolerance >= 0\.0\) \{\s*if \(a === b\) \{\s*return true;\s*\} else \{\s*return Math\.abs\(a - b\) <= tolerance;\s*\}\s*\} else \{\s*return false;\s*\}\s*\}/,
   },
   {
-    name: "Model sync (Ord.compare is Bastet_Interface.unsafe_compare)",
-    pattern: /let Ord = \{\s*eq:\s*eq,\s*compare:\s*Bastet_Interface\.unsafe_compare\s*\};/,
+    name: "Model sync (Eq.eq handles a === b || (Number.isNaN(a) && Number.isNaN(b)))",
+    pattern:
+      /function eq\(a, b\)\s*\{\s*if \(a === b\) \{\s*return true;\s*\} else if \(Number\.isNaN\(a\)\) \{\s*return Number\.isNaN\(b\);\s*\} else \{\s*return false;\s*\}\s*\}\s*let Eq = \{\s*eq:\s*eq\s*\};/,
   },
   {
-    name: "Model sync (Bounded top/bottom are Number.MAX_VALUE / Number.MIN_VALUE)",
-    pattern: /let top = Number\.MAX_VALUE;\s*let bottom = Number\.MIN_VALUE;\s*let Bounded = \{\s*eq:\s*eq,\s*compare:\s*Bastet_Interface\.unsafe_compare,\s*top:\s*top,\s*bottom:\s*bottom\s*\};/,
+    name: "Model sync (Ord.compare delegates to Primitive_float.compare with NaN least)",
+    pattern:
+      /function compare\(a, b\)\s*\{\s*let x = Primitive_float\.compare\(a, b\);\s*if \(x < 0\.0\) \{\s*return "less_than";\s*\} else if \(x > 0\.0\) \{\s*return "greater_than";\s*\} else \{\s*return "equal_to";\s*\}\s*\}\s*let Ord = \{\s*eq:\s*eq,\s*compare:\s*compare\s*\};/,
+  },
+  {
+    name: "Model sync (Bounded top/bottom are Number.MAX_VALUE / -Number.MAX_VALUE)",
+    pattern:
+      /let top = Number\.MAX_VALUE;\s*let bottom = - Number\.MAX_VALUE;\s*let Bounded = \{\s*eq:\s*eq,\s*compare:\s*compare,\s*top:\s*top,\s*bottom:\s*bottom\s*\};/,
   },
 ];
 
@@ -102,8 +105,12 @@ function checkStatus(key) {
 
 const mustBeUnsat = [
   ["CHECK_1_ORD_NON_NAN", "Z3: Ord + Eq total-order & consistency over all non-NaN Float64 values"],
+  ["CHECK_2_ORD_ALL_FLOATS", "Z3: Ord + Eq total-order, NaN-least & consistency over all Float64 (incl. NaN)"],
+  ["CHECK_3_BOUNDED_FINITE_ALL", "Z3: Bounded.bottom <= a <= Bounded.top over all finite Float64"],
   ["CHECK_4_BOUNDED_FINITE_POS", "Z3: Bounded.bottom <= a <= Bounded.top over all strictly positive finite Float64"],
   ["CHECK_5_APPROX_EQ_REFL_FINITE", "Z3: approximately_equal(~tolerance, a, a) for all finite Float64 and tolerance >= 0"],
+  ["CHECK_6_APPROX_EQ_REFL_NON_NAN", "Z3: approximately_equal(~tolerance, a, a) for all non-NaN Float64 (incl. +/-Infinity)"],
+  ["CHECK_7_APPROX_EQ_GUARDS", "Z3: approximately_equal rejects negative/NaN tolerance and NaN operands"],
 ];
 
 for (const [key, label] of mustBeUnsat) {
@@ -115,59 +122,14 @@ for (const [key, label] of mustBeUnsat) {
   }
 }
 
-// Check 2: Ord over all floats including NaN
-{
-  const { status, rest } = checkStatus("CHECK_2_ORD_ALL_FLOATS");
-  if (status === "unsat") {
-    pass("Z3: Ord reflexivity & antisymmetry over all Float64 (incl. NaN)");
-  } else if (status === "sat") {
-    finding(
-      "Z3: Ord reflexivity & antisymmetry break on NaN",
-      `unsafe_compare(NaN, NaN) === "greater_than" and unsafe_compare(NaN, x) === unsafe_compare(x, NaN) === "greater_than" (${rest})`
-    );
-  } else {
-    fail("Z3: Ord over all Float64", `unexpected Z3 output: ${status} ${rest}`);
-  }
-}
-
-// Check 3: Bounded over all finite floats
-{
-  const { status, rest } = checkStatus("CHECK_3_BOUNDED_FINITE_ALL");
-  if (status === "unsat") {
-    pass("Z3: Bounded.bottom <= a <= Bounded.top over all finite Float64");
-  } else if (status === "sat") {
-    finding(
-      "Z3: Bounded.bottom (Number.MIN_VALUE = 5e-324) is above 0.0 and all negative finite floats",
-      `counterexample ${rest}; Bounded.bottom <= a fails for every finite a <= 0.0`
-    );
-  } else {
-    fail("Z3: Bounded over all finite Float64", `unexpected Z3 output: ${status} ${rest}`);
-  }
-}
-
-// Check 6: approximately_equal reflexivity on non-NaN (incl. +/-Infinity)
-{
-  const { status, rest } = checkStatus("CHECK_6_APPROX_EQ_REFL_NON_NAN");
-  if (status === "unsat") {
-    pass("Z3: approximately_equal(~tolerance, a, a) for all non-NaN Float64 (incl. +/-Infinity)");
-  } else if (status === "sat") {
-    finding(
-      "Z3: approximately_equal(~tolerance, a, a) is false for +/-Infinity",
-      `counterexample ${rest} (Infinity - Infinity === NaN, Math.abs(NaN) <= tolerance is false)`
-    );
-  } else {
-    fail("Z3: approximately_equal on non-NaN Float64", `unexpected Z3 output: ${status} ${rest}`);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 3. Real-code replay against src/Bastet_Float.res.mjs & Bastet_Verify
 // ---------------------------------------------------------------------------
+const VerifyEq = Bastet_Verify.Compare.Eq(Bastet_Float.Eq);
 const VerifyOrd = Bastet_Verify.Compare.Ord(Bastet_Float.Ord);
 const VerifyBounded = Bastet_Verify.Compare.Bounded(Bastet_Float.Bounded);
 
-// Non-NaN boundary floats
-const nonNanFloats = [
+const allBoundaryFloats = [
   -Infinity,
   -Number.MAX_VALUE,
   -1.0,
@@ -178,47 +140,77 @@ const nonNanFloats = [
   1.0,
   Number.MAX_VALUE,
   Infinity,
+  NaN,
 ];
 
 {
   let ok = true;
-  for (const a of nonNanFloats) {
+  for (const a of allBoundaryFloats) {
+    if (!VerifyEq.reflexivity(a)) ok = false;
     if (!VerifyOrd.reflexivity(a)) ok = false;
-    if (Number.isFinite(a) && !Bastet_Float.approximately_equal(0.0, a, a)) ok = false;
-    for (const b of nonNanFloats) {
+    for (const b of allBoundaryFloats) {
+      if (!VerifyEq.symmetry(a, b)) ok = false;
       if (!VerifyOrd.antisymmetry(a, b)) ok = false;
       if (Bastet_Float.Eq.eq(a, b) !== (Bastet_Float.Ord.compare(a, b) === "equal_to")) ok = false;
-      for (const c of nonNanFloats) {
+      for (const c of allBoundaryFloats) {
+        if (!VerifyEq.transitivity(a, b, c)) ok = false;
         if (!VerifyOrd.transitivity(a, b, c)) ok = false;
       }
     }
   }
+  if (
+    Bastet_Float.Ord.compare(NaN, -Infinity) !== "less_than" ||
+    Bastet_Float.Ord.compare(-Infinity, NaN) !== "greater_than" ||
+    Bastet_Float.Ord.compare(NaN, NaN) !== "equal_to" ||
+    !Bastet_Float.Eq.eq(NaN, NaN)
+  ) {
+    ok = false;
+  }
   if (ok) {
-    pass("Real code: Ord, Eq & finite approximately_equal on all non-NaN boundary floats (incl. -0.0, +/-Infinity)");
+    pass("Real code: Ord & Eq total-order and consistency on all boundary floats (incl. -0.0, +/-Infinity, NaN)");
   } else {
-    fail("Real code: Ord, Eq & finite approximately_equal failed on non-NaN boundary floats");
+    fail("Real code: Ord & Eq failed on boundary floats");
   }
 }
 
-// Replay the 3 Z3 findings directly against real compiled JS
 {
-  const nanRefl = VerifyOrd.reflexivity(NaN);
-  const nanCmp = Bastet_Float.Ord.compare(NaN, NaN);
-  const zeroBounded = VerifyBounded.bounded(0.0);
-  const negBounded = VerifyBounded.bounded(-1.0);
-  const infApprox = Bastet_Float.approximately_equal(0.0, Infinity, Infinity);
-  const negInfApprox = Bastet_Float.approximately_equal(0.0, -Infinity, -Infinity);
-
-  if (!nanRefl && nanCmp === "greater_than" && !zeroBounded && !negBounded && !infApprox && !negInfApprox) {
-    pass(
-      "Real code: all 3 Z3 findings reproduce verbatim in Bastet_Float",
-      "Ord.compare(NaN,NaN)===\"greater_than\", Bounded.bounded(0.0)===false, Bounded.bounded(-1.0)===false, approximately_equal(0,Inf,Inf)===false"
-    );
+  let ok = true;
+  for (const a of allBoundaryFloats) {
+    const isBounded = VerifyBounded.bounded(a);
+    if (Number.isFinite(a) ? !isBounded : isBounded) ok = false;
+  }
+  if (
+    Bastet_Float.Bounded.bottom !== -Number.MAX_VALUE ||
+    Bastet_Float.Bounded.top !== Number.MAX_VALUE
+  ) {
+    ok = false;
+  }
+  if (ok) {
+    pass("Real code: Bounded brackets every finite boundary float and excludes non-finite values");
   } else {
-    fail(
-      "Real code: Z3 findings diverged from Bastet_Float",
-      JSON.stringify({ nanRefl, nanCmp, zeroBounded, negBounded, infApprox, negInfApprox })
-    );
+    fail("Real code: Bounded failed on boundary floats");
+  }
+}
+
+{
+  let ok = true;
+  for (const a of allBoundaryFloats) {
+    const refl = Bastet_Float.approximately_equal(0.0, a, a);
+    if (Number.isNaN(a) ? refl : !refl) ok = false;
+    if (Bastet_Float.approximately_equal(-1.0, a, a)) ok = false;
+    if (Bastet_Float.approximately_equal(NaN, a, a)) ok = false;
+  }
+  if (
+    Bastet_Float.approximately_equal(0.0, Infinity, -Infinity) ||
+    Bastet_Float.approximately_equal(1.0, Infinity, Number.MAX_VALUE) ||
+    !Bastet_Float.approximately_equal(Infinity, Infinity, -Infinity)
+  ) {
+    ok = false;
+  }
+  if (ok) {
+    pass("Real code: approximately_equal holds on +/-Infinity and finite values and rejects NaN / negative tolerance");
+  } else {
+    fail("Real code: approximately_equal failed on boundary floats");
   }
 }
 

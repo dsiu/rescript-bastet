@@ -57,8 +57,9 @@ const compiledSrc = readFileSync(compiledPath, "utf8");
 
 const syncChecks = [
   {
-    name: "Model sync (insert mutates dict[key] = value and returns dict)",
-    pattern: /function insert\(key, value, dict\)\s*\{\s*dict\[key\] = value;\s*return dict;\s*\}/,
+    name: 'Model sync (insert guards "__proto__" via Object.defineProperty, else dict[key] = value, and returns dict)',
+    pattern:
+      /function insert\(key, value, dict\)\s*\{\s*if \(key === "__proto__"\) \{\s*Object\.defineProperty\(dict, key, \{\s*value:\s*value,\s*writable:\s*true,\s*enumerable:\s*true,\s*configurable:\s*true\s*\}\);\s*\} else \{\s*dict\[key\] = value;\s*\}\s*return dict;\s*\}/,
   },
   {
     name: "Model sync (merge folds right into {}, then left into result)",
@@ -66,13 +67,14 @@ const syncChecks = [
       /function merge\(left, right\)\s*\{\s*let add = \(dict, key, value\) => insert\(key, value, dict\);\s*let result = fold_left_keys\(add, \{\}, right\);\s*return fold_left_keys\(add, result, left\);\s*\}/,
   },
   {
-    name: "Model sync (Functor.map allocates {} and assigns result[key] = f(a[key]))",
+    name: "Model sync (Functor.map folds keys into {} using insert(key, f(value), acc))",
     pattern:
-      /function map\(f, a\)\s*\{\s*let result = \{\};\s*Object\.keys\(a\)\.forEach\(key => \{\s*result\[key\] = f\(a\[key\]\);\s*\}\);\s*return result;\s*\}/,
+      /function map\(f, a\)\s*\{\s*return fold_left_keys\(\(acc, key, value\) => insert\(key, f\(value\), acc\), \{\}, a\);\s*\}/,
   },
   {
-    name: "Model sync (Plus.empty is a module-level {} literal)",
-    pattern: /let empty = \{\};\s*let Plus = \{\s*map:\s*map,\s*alt:\s*merge,\s*empty:\s*empty\s*\};/,
+    name: "Model sync (Plus.empty is a frozen module-level Object.freeze({}))",
+    pattern:
+      /let empty = Object\.freeze\(\{\}\);\s*let Plus = \{\s*map:\s*map,\s*alt:\s*merge,\s*empty:\s*empty\s*\};/,
   },
 ];
 
@@ -202,40 +204,68 @@ for (const [key, label] of mustBeUnsat) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Real-code security / soundness findings
+// 4. Real-code security / soundness invariants
 // ---------------------------------------------------------------------------
 
-// Finding 1: __proto__ own key is silently dropped & installed as prototype by map, merge, and traverse
+// Check 1: __proto__ own key is preserved as an own data property without prototype mutation
 {
   const d = JSON.parse('{"__proto__": {"leaked": 1}, "a": 2}');
+  const dRight = JSON.parse('{"__proto__": {"leaked": 9}, "b": 3}');
+  const inserted = Bastet_Dict.insert("__proto__", { leaked: 1 }, {});
   const mapped = Bastet_Dict.Functor.map((v) => v, d);
   const merged = Bastet_Dict.Alt.alt(d, Bastet_Dict.Plus.empty);
+  const mergedOverride = Bastet_Dict.Alt.alt(d, dRight);
   const IdApp = { map: (f, x) => f(x), pure: (x) => x, apply: (f, x) => f(x) };
   const traversed = Bastet_Dict.Traversable(IdApp).traverse((x) => x, d);
 
-  const mapDropsProto = !Object.prototype.hasOwnProperty.call(mapped, "__proto__") && mapped.leaked === 1;
-  const mergeDropsProto = !Object.prototype.hasOwnProperty.call(merged, "__proto__") && merged.leaked === 1;
-  const travDropsProto = !Object.prototype.hasOwnProperty.call(traversed, "__proto__") && traversed.leaked === 1;
+  const preservesOwnProto = (obj, expectedLeaked) =>
+    Object.prototype.hasOwnProperty.call(obj, "__proto__") &&
+    obj["__proto__"]?.leaked === expectedLeaked &&
+    obj.leaked === undefined &&
+    Object.getPrototypeOf(obj) === Object.prototype;
 
-  if (!mapDropsProto && !mergeDropsProto && !travDropsProto) {
-    pass("Real code: __proto__ own key preserved without prototype mutation in map, merge, and traverse");
+  const insertOk = preservesOwnProto(inserted, 1);
+  const mapOk = preservesOwnProto(mapped, 1) && mapped.a === 2;
+  const mergeOk =
+    preservesOwnProto(merged, 1) &&
+    merged.a === 2 &&
+    preservesOwnProto(mergedOverride, 1) &&
+    mergedOverride.a === 2 &&
+    mergedOverride.b === 3;
+  const travOk = preservesOwnProto(traversed, 1) && traversed.a === 2;
+
+  if (insertOk && mapOk && mergeOk && travOk) {
+    pass("Real code: __proto__ own key preserved without prototype mutation in insert, map, merge, and traverse");
   } else {
-    finding(
-      "Real code: __proto__ own key is dropped and installed as prototype in map, merge, and traverse",
-      `JSON.parse('{"__proto__":{"leaked":1},"a":2}') loses "__proto__" own key and leaks .leaked===1 via prototype (map=${mapDropsProto}, merge=${mergeDropsProto}, traverse=${travDropsProto})`
+    fail(
+      "Real code: __proto__ own key preservation failed",
+      JSON.stringify({ insertOk, mapOk, mergeOk, travOk })
     );
   }
 }
 
-// Finding 2: Plus.empty is a shared mutable singleton {} (check non-destructively via Object.isFrozen)
+// Check 2: Plus.empty is frozen against accidental mutation via Bastet_Dict.insert
 {
   const isProtected = Object.isFrozen(Bastet_Dict.Plus.empty);
-  if (isProtected) {
+  let insertThrows = false;
+  try {
+    Bastet_Dict.insert("k", 1, Bastet_Dict.Plus.empty);
+  } catch (err) {
+    insertThrows = err instanceof TypeError;
+  }
+  let protoInsertThrows = false;
+  try {
+    Bastet_Dict.insert("__proto__", { leaked: 1 }, Bastet_Dict.Plus.empty);
+  } catch (err) {
+    protoInsertThrows = err instanceof TypeError;
+  }
+  const staysEmpty = Object.keys(Bastet_Dict.Plus.empty).length === 0;
+  if (isProtected && insertThrows && protoInsertThrows && staysEmpty) {
     pass("Real code: Plus.empty is frozen against accidental mutation via Bastet_Dict.insert");
   } else {
-    finding(
-      "Real code: Plus.empty is a shared mutable {} singleton",
-      "Object.isFrozen(Bastet_Dict.Plus.empty) === false; calling Bastet_Dict.insert(k, v, Bastet_Dict.Plus.empty) mutates Plus.empty globally for all callers"
+    fail(
+      "Real code: Plus.empty immutability check failed",
+      JSON.stringify({ isProtected, insertThrows, protoInsertThrows, staysEmpty })
     );
   }
 }

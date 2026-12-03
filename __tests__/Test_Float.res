@@ -55,13 +55,88 @@ describe("Float", () => {
   MochaI.run(TestFloat.suites)
   MochaI.run(list{ExactDivisionRing.suite("Exact float"), ExactField.suite("Exact float")})
 
-  it("uses the smallest positive and largest finite float as bounds", () =>
+  it("uses the smallest and largest finite floats as bounds", () => {
+    module V = Bastet.Verify.Bounded(Bastet_Float.Bounded)
     to_be(
-      (Float.Constants.minValue, Float.Constants.maxValue),
-      expect((Bastet_Float.Bounded.bottom, Bastet_Float.Bounded.top)),
+      (
+        (-.Float.Constants.maxValue, Float.Constants.maxValue),
+        (true, true, true, true, true, true),
+        (false, false, false),
+      ),
+      expect((
+        (Bastet_Float.Bounded.bottom, Bastet_Float.Bounded.top),
+        (
+          V.bounded(-.Float.Constants.maxValue),
+          V.bounded(-1.0),
+          V.bounded(-0.0),
+          V.bounded(0.0),
+          V.bounded(Float.Constants.minValue),
+          V.bounded(Float.Constants.maxValue),
+        ),
+        (
+          V.bounded(Float.Constants.negativeInfinity),
+          V.bounded(Float.Constants.positiveInfinity),
+          V.bounded(Float.Constants.nan),
+        ),
+      )),
       ...
     )
-  )
+  })
+
+  it("orders NaN least (matching Float.compare) and treats NaN as equal to itself in Eq and Ord", () => {
+    module VerifyEq = Bastet.Verify.Eq(Bastet_Float.Eq)
+    module VerifyOrd = Bastet.Verify.Ord(Bastet_Float.Ord)
+    let neg_inf = Float.Constants.negativeInfinity
+    let pos_inf = Float.Constants.positiveInfinity
+    let nan = Float.Constants.nan
+    to_be(
+      (
+        (#less_than, #greater_than, #equal_to, #equal_to),
+        (true, false, true, true),
+        (true, true, true, true),
+      ),
+      expect((
+        (
+          Bastet_Float.Ord.compare(nan, neg_inf),
+          Bastet_Float.Ord.compare(neg_inf, nan),
+          Bastet_Float.Ord.compare(nan, nan),
+          Bastet_Float.Ord.compare(-0.0, 0.0),
+        ),
+        (
+          Bastet_Float.Eq.eq(nan, nan),
+          Bastet_Float.Eq.eq(neg_inf, nan),
+          Bastet_Float.Ord.eq(nan, nan),
+          Bastet_Float.Eq.eq(-0.0, 0.0),
+        ),
+        (
+          VerifyEq.reflexivity(nan),
+          VerifyOrd.reflexivity(nan),
+          VerifyOrd.antisymmetry(nan, neg_inf),
+          VerifyOrd.transitivity(nan, neg_inf, pos_inf),
+        ),
+      )),
+      ...
+    )
+  })
+
+  it("handles infinities, NaN, and negative tolerance in approximately_equal", () => {
+    let neg_inf = Float.Constants.negativeInfinity
+    let pos_inf = Float.Constants.positiveInfinity
+    let nan = Float.Constants.nan
+    to_be(
+      (true, true, false, false, false, false, false),
+      expect((
+        Bastet_Float.approximately_equal(~tolerance=0.0, pos_inf, pos_inf),
+        Bastet_Float.approximately_equal(~tolerance=0.0, neg_inf, neg_inf),
+        Bastet_Float.approximately_equal(~tolerance=0.0, pos_inf, neg_inf),
+        Bastet_Float.approximately_equal(~tolerance=1.0, pos_inf, Float.Constants.maxValue),
+        Bastet_Float.approximately_equal(~tolerance=0.0, nan, nan),
+        Bastet_Float.approximately_equal(~tolerance=-1.0, 1.0, 1.0),
+        Bastet_Float.approximately_equal(~tolerance=nan, 1.0, 1.0),
+      )),
+      ...
+    )
+  })
 
   it("checks division cancellation when distinct quotients round to the same four digits", () => {
     module V = Bastet.Verify.Compare.Quasigroup(Bastet.Float.Divisive.Quasigroup, ApproximatelyEq)
