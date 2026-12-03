@@ -377,11 +377,11 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
     let sequence = D.sequence_default
   }
 
+  // JS array indices can exceed ReScript's signed 32-bit int range.
+  @get_index external get_at: (array<'a>, float) => 'a = ""
+
   module Eq: EQ_F = (E: EQ) => {
     type t = array<E.t>
-
-    // JS array indices can exceed ReScript's signed 32-bit int range.
-    @get_index external get_at: (t, float) => E.t = ""
 
     let eq = (xs, ys) => {
       let length = A.length(xs)
@@ -396,17 +396,21 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
     include Eq(O)
 
     let compare = (xs, ys) =>
-      switch (xs, ys) {
-      | _ if A.length(xs) == A.length(ys) =>
-        let index = ref(0)
-        A.fold_left((acc, e) => {
-          let result = acc != #equal_to ? acc : O.compare(e, Array.getUnsafe(ys, index.contents))
-
-          index := index.contents + 1
-          result
-        }, #equal_to, xs)
-      | _ if A.length(xs) < A.length(ys) => #less_than
-      | _ => #greater_than
+      switch (A.length(xs), A.length(ys)) {
+      | (lx, ly) if lx < ly => #less_than
+      | (lx, ly) if lx > ly => #greater_than
+      | (length, _) =>
+        let end_index = Int.toFloat(length)
+        let rec compare_from = i =>
+          switch i == end_index {
+          | true => #equal_to
+          | false =>
+            switch O.compare(get_at(xs, i), get_at(ys, i)) {
+            | #equal_to => compare_from(i +. 1.0)
+            | ordering => ordering
+            }
+          }
+        compare_from(0.0)
       }
   }
 

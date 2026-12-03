@@ -63,6 +63,44 @@ describe("Array.Eq", () => {
   })
 })
 
+describe("Array.Ord", () => {
+  it("does not read elements past the first mismatch", () => {
+    let xs: array<int> = %raw(`Object.defineProperty([1, 2], "1", {
+      get() { throw new Error("read past the first mismatch") }
+    })`)
+    let ys: array<int> = %raw(`Object.defineProperty([9, 2], "1", {
+      get() { throw new Error("read past the first mismatch") }
+    })`)
+    module Ord = Array.Ord(Bastet.Int.Ord)
+    to_be((#less_than, #greater_than), expect((Ord.compare(xs, ys), Ord.compare(ys, xs))), ...)
+  })
+
+  it("compares an in-bounds hole as undefined", () => {
+    let xs: array<option<int>> = %raw(`[, 2]`)
+    module Ord = Array.Ord(Bastet.Option.Ord(Bastet.Int.Ord))
+    to_be(
+      (#equal_to, #less_than),
+      expect((Ord.compare(xs, [None, Some(2)]), Ord.compare(xs, [Some(1), Some(2)]))),
+      ...
+    )
+  })
+
+  it("orders unequal lengths without reading elements", () => {
+    let shorter: array<int> = %raw(`Object.defineProperty([1], "0", {
+      get() { throw new Error("read element for unequal lengths") }
+    })`)
+    let longer: array<int> = %raw(`Object.defineProperty([1, 2], "0", {
+      get() { throw new Error("read element for unequal lengths") }
+    })`)
+    module Ord = Array.Ord(Bastet.Int.Ord)
+    to_be(
+      (#less_than, #greater_than),
+      expect((Ord.compare(shorter, longer), Ord.compare(longer, shorter))),
+      ...
+    )
+  })
+})
+
 describe("Array flattening", () => {
   it("preserves order and snapshots reused chunks across batch boundaries", () => {
     let xs = Stdlib_Array.fromInitializer(~length=1100, i => i)

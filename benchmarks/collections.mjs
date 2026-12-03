@@ -13,7 +13,12 @@ async function load(src) {
     ),
   );
   const equality = { eq: (a, b) => a === b };
+  const ordering = {
+    ...equality,
+    compare: (a, b) => (a < b ? "less_than" : a > b ? "greater_than" : "equal_to"),
+  };
   const arrayEq = array.Eq(equality);
+  const arrayOrd = array.Ord(ordering);
   const listEq = list.Eq(equality);
   const traverseOption = ArrayF.Option.Traversable.traverse;
   const traverseList = ArrayF.List.Traversable.traverse;
@@ -23,6 +28,7 @@ async function load(src) {
     array,
     list,
     arrayEq,
+    arrayOrd,
     listEq,
     traverseOption,
     traverseList,
@@ -94,17 +100,18 @@ function equalityWorkloads(size) {
   const values = Array.from({ length: size }, (_, i) => i);
   const listInput = fromArray(values);
   const cases = [
-    ["equal", values.slice(), true],
-    ["first mismatch", values.with(0, -1), false],
-    ["last mismatch", values.with(-1, -1), false],
-    ["unequal lengths", values.slice(0, -1), false],
+    ["equal", values.slice(), true, "equal_to"],
+    ["first mismatch", values.with(0, -1), false, "greater_than"],
+    ["last mismatch", values.with(-1, -1), false, "greater_than"],
+    ["unequal lengths", values.slice(0, -1), false, "greater_than"],
   ];
 
-  return cases.flatMap(([name, other, expected]) => {
+  return cases.flatMap(([name, other, expectedEq, expectedOrd]) => {
     const listOther = fromArray(other);
     return [
-      { name: `Array.Eq ${name}`, run: ({ arrayEq }) => arrayEq.eq(values, other), expected },
-      { name: `List.Eq ${name}`, run: ({ listEq }) => listEq.eq(listInput, listOther), expected },
+      { name: `Array.Eq ${name}`, run: ({ arrayEq }) => arrayEq.eq(values, other), expected: expectedEq },
+      { name: `Array.Ord ${name}`, run: ({ arrayOrd }) => arrayOrd.compare(values, other), expected: expectedOrd },
+      { name: `List.Eq ${name}`, run: ({ listEq }) => listEq.eq(listInput, listOther), expected: expectedEq },
     ];
   });
 }
