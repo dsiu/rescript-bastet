@@ -104,11 +104,14 @@ module Foldable: FOLDABLE with type t<'a> = list<'a> = {
 module Unfoldable: UNFOLDABLE with type t<'a> = list<'a> = {
   type t<'a> = list<'a>
 
-  let rec unfold = (f, init) =>
-    switch f(init) {
-    | Some(a, next) => list{a, ...unfold(f, next)}
-    | None => list{}
-    }
+  let unfold = (f, init) => {
+    let rec loop = (acc, seed) =>
+      switch f(seed) {
+      | Some(a, next) => loop(list{a, ...acc}, next)
+      | None => List.reverse(acc)
+      }
+    loop(list{}, init)
+  }
 }
 
 module Traversable: TRAVERSABLE_F = (A: APPLICATIVE) => {

@@ -168,6 +168,24 @@ function arrayTraversalWorkloads(size) {
   ];
 }
 
+function unfoldableWorkloads(size) {
+  const step = n => (n < size ? [n, n + 1] : undefined);
+  const expected = Array.from({ length: size }, (_, i) => i);
+  return [
+    {
+      name: "Array.Unfoldable.unfold",
+      run: ({ array }) => array.Unfoldable.unfold(step, 0),
+      expected,
+    },
+    {
+      name: "List.Unfoldable.unfold",
+      run: ({ list }) => list.Unfoldable.unfold(step, 0),
+      expected,
+      toArray,
+    },
+  ];
+}
+
 function measure(run, check, iterations) {
   let result;
   const start = performance.now();
@@ -208,6 +226,9 @@ for (const [size, iterations, makeWorkloads] of [
   [32, 500, dictApplyWorkloads],
   [512, 40, dictApplyWorkloads],
   [2048, 10, dictApplyWorkloads],
+  [32, 2000, unfoldableWorkloads],
+  [512, 100, unfoldableWorkloads],
+  [2048, 20, unfoldableWorkloads],
 ]) {
   for (const workload of makeWorkloads(size)) {
     const prepare = (label, modules) => {

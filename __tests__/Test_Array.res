@@ -379,3 +379,44 @@ describe("Array.zip_with checked reads", () => {
     to_be([(Some(1), 10), (None, 20), (Some(3), 30)], expect(result), ...)
   })
 })
+
+describe("Array.Unfoldable", () => {
+  it("handles empty, singleton, and ordered unfolds while invoking the step in seed order", () => {
+    let empty = Array.Unfoldable.unfold(_ => None, 0)
+    let singleton = Array.Unfoldable.unfold(n =>
+      switch n {
+      | 0 => Some(42, 1)
+      | _ => None
+      }
+    , 0)
+    let seen = []
+    let ordered = Array.Unfoldable.unfold(n => {
+      Stdlib_Array.push(seen, n)
+      switch n > 0 {
+      | true => Some(n * 10, n - 1)
+      | false => None
+      }
+    }, 3)
+    to_be(([], [42], [30, 20, 10], [3, 2, 1, 0]), expect((empty, singleton, ordered, seen)), ...)
+  })
+
+  it("unfolds large sequences without overflowing the call stack", () => {
+    let count = 50000
+    let result = Array.Unfoldable.unfold(n =>
+      switch n < count {
+      | true => Some(n, n + 1)
+      | false => None
+      }
+    , 0)
+    to_be(
+      (count, Some(0), Some(25000), Some(count - 1)),
+      expect((
+        Stdlib_Array.length(result),
+        Stdlib_Array.get(result, 0),
+        Stdlib_Array.get(result, 25000),
+        Stdlib_Array.get(result, count - 1),
+      )),
+      ...
+    )
+  })
+})

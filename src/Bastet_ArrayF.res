@@ -326,11 +326,14 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
   module Unfoldable: UNFOLDABLE with type t<'a> = array<'a> = {
     type t<'a> = array<'a>
 
-    let rec unfold = (f, init) =>
-      switch f(init) {
-      | Some(a, next) => Alt.alt([a], unfold(f, next))
-      | None => []
-      }
+    let unfold = (f, init) => {
+      let rec loop = (acc, seed) =>
+        switch f(seed) {
+        | Some(a, next) => loop(list{a, ...acc}, next)
+        | None => acc->List.toArray->Array.toReversed
+        }
+      loop(list{}, init)
+    }
   }
 
   module Traversable: TRAVERSABLE_F = (A: APPLICATIVE) => {
