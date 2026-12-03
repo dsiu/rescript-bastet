@@ -54,7 +54,7 @@ const syncChecks = [
   {
     name: "Model sync (Euclidean_Ring.degree clamps min_int to max_int and negates < 0 with | 0)",
     pattern:
-      /function degree\(a\)\s*\{\s*if \(a === Pervasives\.min_int\) \{\s*return Pervasives\.max_int;\s*\} else if \(a < 0\) \{\s*return -a \| 0;\s*\} else \{\s*return a;\s*\}\s*\}/,
+      /function degree\(a\)\s*\{\s*if \(a === bottom\) \{\s*return top;\s*\} else if \(a < 0\) \{\s*return -a \| 0;\s*\} else \{\s*return a;\s*\}\s*\}/,
   },
   {
     name: "Model sync (Euclidean_Ring.divide is Primitive_int.div)",
@@ -65,8 +65,8 @@ const syncChecks = [
     pattern: /let modulo = Primitive_int\.mod_;/,
   },
   {
-    name: "Model sync (Bounded top/bottom are Pervasives.max_int / Pervasives.min_int)",
-    pattern: /top:\s*Pervasives\.max_int,\s*bottom:\s*Pervasives\.min_int/,
+    name: "Model sync (Bounded top/bottom are Stdlib_Int.Constants.maxValue / Stdlib_Int.Constants.minValue)",
+    pattern: /let top = Stdlib_Int\.Constants\.maxValue;\s*let bottom = Stdlib_Int\.Constants\.minValue;\s*let Bounded = \{\s*eq:\s*eq,\s*compare:\s*Bastet_Interface\.unsafe_compare,\s*top:\s*top,\s*bottom:\s*bottom\s*\};/,
   },
 ];
 

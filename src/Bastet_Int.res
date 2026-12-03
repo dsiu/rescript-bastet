@@ -115,9 +115,9 @@ module Ord: ORD with type t = int = {
 module Bounded: BOUNDED with type t = int = {
   include Ord
 
-  let top = max_int
+  let top = Int.Constants.maxValue
 
-  let bottom = min_int
+  let bottom = Int.Constants.minValue
 }
 
 module Show: SHOW with type t = int = {

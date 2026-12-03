@@ -38,7 +38,7 @@
   (wrap32 (* (- 1) a)))
 
 ; Bastet_Int.Euclidean_Ring.degree(a):
-;   if (a === Pervasives.min_int) return Pervasives.max_int;
+;   if (a === bottom) return top; (where bottom = Stdlib_Int.Constants.minValue, top = Stdlib_Int.Constants.maxValue)
 ;   else if (a < 0) return -a | 0;
 ;   else return a;
 (define-fun degree ((a Int)) Int
