@@ -293,14 +293,14 @@ module Many_Valued_Logic = {
 
     let not = a =>
       switch a {
-      | Ok(a') if a' == Ok.top => Error(Error.bottom)
-      | Ok(a') if a' == Ok.bottom => Error(Error.top)
-      | Error(a') if a' == Error.top => Ok(Ok.bottom)
-      | Error(a') if a' == Error.bottom => Ok(Ok.top)
-      | a' => a'
+      | Ok(a') if Ok.eq(a', Ok.top) => Error(Error.bottom)
+      | Ok(a') if Ok.eq(a', Ok.bottom) => Error(Error.top)
+      | Ok(_) => Error(Error.bottom)
+      | Error(a') if Error.eq(a', Error.top) => Ok(Ok.bottom)
+      | Error(_) => Ok(Ok.top)
       }
 
-    let implies = (a, b) => join(!a, b)
+    let implies = (a, b) => join(not(a), b)
   }
 
   module Involutive_Heyting_Algebra = (

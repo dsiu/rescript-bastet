@@ -608,6 +608,98 @@ describe("Result", () => {
       V.excluded_middle,
     )
   })
+  describe("Nested_Many_Valued_Logic", () => {
+    module H4 = Result.Many_Valued_Logic.Boolean_Algebra(Bool.Boolean_Algebra, Bool.Boolean_Algebra)
+    module H8 = Result.Many_Valued_Logic.Boolean_Algebra(H4, H4)
+    module V8 = Verify.Heyting_Algebra(H8)
+    module B8 = Verify.Compare.Boolean_Algebra(H8, H8)
+    module I8 = Verify.Compare.Involutive_Heyting_Algebra(H8, H8)
+    module I8Fine = Verify.Compare.Involutive_Heyting_Algebra(H8, Result.Eq(H4, H4))
+
+    let arb_h4 = arb_result(arb_bool, arb_bool)
+    let arb_h8 = arb_result(arb_h4, arb_h4)
+
+    let h4_values: array<Stdlib_Result.t<bool, bool>> = [
+      Error(false),
+      Error(true),
+      Ok(false),
+      Ok(true),
+    ]
+    let h8_values: array<H8.t> = Stdlib.Array.concat(
+      h4_values->Stdlib.Array.map(v => Error(v)),
+      h4_values->Stdlib.Array.map(v => Ok(v)),
+    )
+
+    it("flips tags for intermediate values in nested H8 and satisfies all 512 triples", () => {
+      let mid_ok = Ok(Error(true))
+      let mid_err = Error(Error(true))
+      let all_unary = h8_values->Stdlib.Array.every(a =>
+        V8.pseudocomplement(a) &&
+        B8.excluded_middle(a) &&
+        I8.involution(a) &&
+        I8Fine.involution(a)
+      )
+      let all_triples = h8_values->Stdlib.Array.every(a =>
+        h8_values->Stdlib.Array.every(b =>
+          h8_values->Stdlib.Array.every(c => V8.relative_pseudocomplement(a, b, c))
+        )
+      )
+      to_be(
+        (Error(Ok(true)), Ok(Ok(true)), true, true, true, true),
+        expect((
+          H8.not(mid_ok),
+          H8.not(mid_err),
+          V8.relative_pseudocomplement(mid_ok, H8.bottom, H8.top),
+          B8.excluded_middle(mid_err),
+          all_unary,
+          all_triples,
+        )),
+        ...
+      )
+    })
+
+    property1("should satisfy strict pseudocomplement on nested H8", arb_h8, V8.pseudocomplement)
+    property3(
+      "should satisfy relative pseudocomplement on nested H8",
+      arb_h8,
+      arb_h8,
+      arb_h8,
+      V8.relative_pseudocomplement,
+    )
+    property1("should satisfy excluded middle on nested H8", arb_h8, B8.excluded_middle)
+    property1("should satisfy involution on nested H8", arb_h8, I8.involution)
+
+    it("flips intermediate elements when sub-algebra uses strict equality with >2 values", () => {
+      module Chain3: Interface.HEYTING_ALGEBRA with type t = int = {
+        type t = int
+        let eq = (a, b) => a == b
+        let compare = (a, b) => a < b ? #less_than : a > b ? #greater_than : #equal_to
+        let join = (a, b) => a >= b ? a : b
+        let meet = (a, b) => a <= b ? a : b
+        let bottom = 0
+        let top = 2
+        let not = a => a == 0 ? 2 : 0
+        let implies = (a, b) => a <= b ? 2 : b
+      }
+      module H6 = Result.Many_Valued_Logic.Heyting_Algebra(Chain3, Chain3)
+      module V6 = Verify.Heyting_Algebra(H6)
+      module B6 = Verify.Compare.Boolean_Algebra(H6, H6)
+      let elems: array<H6.t> = [Error(0), Error(1), Error(2), Ok(0), Ok(1), Ok(2)]
+      let all_unary = elems->Stdlib.Array.every(a =>
+        V6.pseudocomplement(a) && B6.excluded_middle(a)
+      )
+      let all_triples = elems->Stdlib.Array.every(a =>
+        elems->Stdlib.Array.every(b =>
+          elems->Stdlib.Array.every(c => V6.relative_pseudocomplement(a, b, c))
+        )
+      )
+      to_be(
+        (Error(0), Ok(2), true, true),
+        expect((H6.not(Ok(1)), H6.not(Error(1)), all_unary, all_triples)),
+        ...
+      )
+    })
+  })
   describe("Result_Utilities", () => {
     it("classifies both tags without interpreting their payloads", () =>
       to_be(
