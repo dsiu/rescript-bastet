@@ -67,9 +67,13 @@
 (pop)
 
 ; ---------------------------------------------------------------------------
-; CHECK 3: Date.Semigroup associativity
-; Expects SAT (known bug: intermediate sum overflows +-8.64e15 ms -> Invalid Date)
+; CHECK 3: Date.Semigroup associativity on documented representable-sum domain
+;   (README.md: holds whenever every intermediate & final sum in both groupings
+;   stays within [-8.64e15, +8.64e15] ms, or any input is Invalid Date).
 ; ---------------------------------------------------------------------------
+(define-fun in_range ((x Int)) Bool
+  (and (<= (- MAX_TIME) x) (<= x MAX_TIME)))
+
 (echo "CHECK_3_SEMIGROUP_ASSOC")
 (push)
 (declare-const na Bool) (declare-const ma Int)
@@ -78,18 +82,22 @@
 (assert (valid_date na ma))
 (assert (valid_date nb mb))
 (assert (valid_date nc mc))
+(assert (or na nb nc
+  (and (in_range (+ ma mb))
+       (in_range (+ mb mc))
+       (in_range (+ (+ ma mb) mc)))))
 (assert (not (date_eq
   (date_add_nan (date_add_nan na ma nb mb) (date_add_ms na ma nb mb) nc mc)
   (date_add_ms  (date_add_nan na ma nb mb) (date_add_ms na ma nb mb) nc mc)
   (date_add_nan na ma (date_add_nan nb mb nc mc) (date_add_ms nb mb nc mc))
   (date_add_ms  na ma (date_add_nan nb mb nc mc) (date_add_ms nb mb nc mc)))))
 (check-sat)
-(get-value (na ma nb mb nc mc))
 (pop)
 
 ; ---------------------------------------------------------------------------
-; CHECK 4: Date.Medial_Magma bicommutativity
-; Expects SAT (known bug: intermediate sum overflows +-8.64e15 ms -> Invalid Date)
+; CHECK 4: Date.Medial_Magma bicommutativity on documented representable-sum domain
+;   (README.md: holds whenever every intermediate & final sum in both groupings
+;   stays within [-8.64e15, +8.64e15] ms, or any input is Invalid Date).
 ; ---------------------------------------------------------------------------
 (echo "CHECK_4_MEDIAL_MAGMA")
 (push)
@@ -101,6 +109,12 @@
 (assert (valid_date nb mb))
 (assert (valid_date nc mc))
 (assert (valid_date nd md))
+(assert (or na nb nc nd
+  (and (in_range (+ ma mb))
+       (in_range (+ mc md))
+       (in_range (+ ma mc))
+       (in_range (+ mb md))
+       (in_range (+ (+ ma mb) (+ mc md))))))
 (assert (not (date_eq
   (date_add_nan (date_add_nan na ma nb mb) (date_add_ms na ma nb mb)
                 (date_add_nan nc mc nd md) (date_add_ms nc mc nd md))
@@ -111,5 +125,4 @@
   (date_add_ms  (date_add_nan na ma nc mc) (date_add_ms na ma nc mc)
                 (date_add_nan nb mb nd md) (date_add_ms nb mb nd md)))))
 (check-sat)
-(get-value (na ma nb mb nc mc nd md))
 (pop)

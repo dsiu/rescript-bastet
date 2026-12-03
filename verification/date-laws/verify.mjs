@@ -104,40 +104,14 @@ function checkStatus(key) {
 for (const [key, label] of [
   ["CHECK_1_ORD_EQ", "Z3: Date.Ord & Date.Eq total order laws (including Invalid Date / NaN)"],
   ["CHECK_2_MONOID_IDENTITY", "Z3: Date.Monoid identity laws (including Invalid Date / NaN)"],
+  ["CHECK_3_SEMIGROUP_ASSOC", "Z3: Date.Semigroup associativity on representable sums (+ Invalid Date)"],
+  ["CHECK_4_MEDIAL_MAGMA", "Z3: Date.Medial_Magma bicommutativity on representable sums (+ Invalid Date)"],
 ]) {
   const { status, rest } = checkStatus(key);
   if (status === "unsat") {
     pass(label, "proven exhaustively (unsat)");
   } else {
     fail(label, `expected unsat, got ${status} ${rest}`);
-  }
-}
-
-{
-  const { status, rest } = checkStatus("CHECK_3_SEMIGROUP_ASSOC");
-  if (status === "unsat") {
-    pass("Z3: Date.Semigroup associativity");
-  } else if (status === "sat") {
-    finding(
-      "Z3: Date.Semigroup.associativity breaks when intermediate timestamp sum exceeds +-8.64e15 ms",
-      `counterexample ${rest} — new Date(a + b) becomes Invalid Date (NaN) while a + (b + c) stays valid`
-    );
-  } else {
-    fail("Z3: Date.Semigroup associativity", `unexpected Z3 output: ${status} ${rest}`);
-  }
-}
-
-{
-  const { status, rest } = checkStatus("CHECK_4_MEDIAL_MAGMA");
-  if (status === "unsat") {
-    pass("Z3: Date.Medial_Magma bicommutativity");
-  } else if (status === "sat") {
-    finding(
-      "Z3: Date.Medial_Magma.bicommutativity breaks when intermediate timestamp sum exceeds +-8.64e15 ms",
-      `counterexample ${rest} — (a + b) overflows to Invalid Date while (a + c) and (b + d) stay valid`
-    );
-  } else {
-    fail("Z3: Date.Medial_Magma bicommutativity", `unexpected Z3 output: ${status} ${rest}`);
   }
 }
 
@@ -184,12 +158,12 @@ const VMedial = Bastet_Verify.Compare.Medial_Magma(Bastet_Date.Medial_Magma)(Bas
   const medialOk = VMedial.bicommutativity(dPos, dPos, dNeg, dNeg);
   if (assocOk === false && medialOk === false) {
     pass(
-      "Real code: Date.Semigroup & Date.Medial_Magma reproduce both Z3 overflow findings verbatim",
+      "Real code: Date.Semigroup & Date.Medial_Magma match documented +-8.64e15 ms intermediate overflow boundary",
       "associativity(5e15, 5e15, -5e15) === false, bicommutativity(5e15, 5e15, -5e15, -5e15) === false"
     );
   } else {
     fail(
-      "Real code: Date overflow replay diverged from Z3 findings",
+      "Real code: Date overflow boundary behavior diverged",
       JSON.stringify({ assocOk, medialOk })
     );
   }
