@@ -35,5 +35,5 @@
     "nyc": "^18.0.0",
     "rescript": "^12.3.1"
   },
-  "packageManager": "yarn@4.17.0"
+  "packageManager": "yarn@4.19.0"
 }
