@@ -152,12 +152,19 @@ module Eq: EQ_F = (E: EQ) => {
 }
 
 module Show: SHOW_F = (S: SHOW) => {
-  module F = Bastet_Functions.Foldable(Foldable)
-  module M = F.Monoid(Bastet_String.Monoid)
-
   type t = list<S.t>
 
-  let show = xs => "[" ++ (M.intercalate(~separator=", ", Functor.map(S.show, xs)) ++ "]")
+  let rec loop = (acc, xs) =>
+    switch xs {
+    | list{} => acc ++ "]"
+    | list{head, ...tail} => loop(acc ++ ", " ++ S.show(head), tail)
+    }
+
+  let show = xs =>
+    switch xs {
+    | list{} => "[]"
+    | list{head, ...tail} => loop("[" ++ S.show(head), tail)
+    }
 }
 
 module Infix = {

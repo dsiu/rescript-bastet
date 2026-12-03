@@ -62,3 +62,44 @@ describe("List.Eq", () => {
     to_be((false, [(11, 1), (12, 3)]), expect((result, compared)), ...)
   })
 })
+
+describe("List.Show", () => {
+  module IntShow = List.Show(Bastet.Int.Show)
+  module StringShow = List.Show(Bastet.String.Show)
+
+  it("formats empty, singleton, multi-element, and empty-string lists", () => {
+    to_be(
+      ("[]", "[1]", "[1, 2, 3]", "[]", "[, ]", "[, a]"),
+      expect((
+        IntShow.show(list{}),
+        IntShow.show(list{1}),
+        IntShow.show(list{1, 2, 3}),
+        StringShow.show(list{""}),
+        StringShow.show(list{"", ""}),
+        StringShow.show(list{"", "a"}),
+      )),
+      ...
+    )
+  })
+
+  it("calls the element Show once per element in left-to-right order", () => {
+    let calls = []
+    module RecordingShow = List.Show({
+      type t = int
+      let show = n => {
+        Stdlib_Array.push(calls, n)
+        Bastet.Int.Show.show(n)
+      }
+    })
+    let result = RecordingShow.show(list{10, 20, 30})
+    to_be(("[10, 20, 30]", [10, 20, 30]), expect((result, calls)), ...)
+  })
+
+  it("formats long lists without overflowing the call stack", () => {
+    let count = 20000
+    let xs = Stdlib_List.make(~length=count, 1)
+    let result = IntShow.show(xs)
+    let expected = "[" ++ Stdlib_Array.join(Stdlib_Array.make(~length=count, "1"), ", ") ++ "]"
+    to_be(expected, expect(result), ...)
+  })
+})

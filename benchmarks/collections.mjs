@@ -7,8 +7,8 @@ import { fromArray, toArray } from "@rescript/runtime/lib/es6/Stdlib_List.js";
 const sampleCount = 7;
 
 async function load(src) {
-  const [array, list, option, { ArrayF }, dict] = await Promise.all(
-    ["Array", "List", "Option", "Functors", "Dict"].map(name =>
+  const [array, list, option, { ArrayF }, dict, functions, int_, string] = await Promise.all(
+    ["Array", "List", "Option", "Functors", "Dict", "Functions", "Int", "String"].map(name =>
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
   );
@@ -20,6 +20,10 @@ async function load(src) {
   const arrayEq = array.Eq(equality);
   const arrayOrd = array.Ord(ordering);
   const listEq = list.Eq(equality);
+  const arrayShow = array.Show(int_.Show);
+  const listShow = list.Show(int_.Show);
+  const arrayIntercalate = functions.Foldable(array.Foldable).Monoid(string.Monoid).intercalate;
+  const listIntercalate = functions.Foldable(list.Foldable).Monoid(string.Monoid).intercalate;
   const traverseOption = ArrayF.Option.Traversable.traverse;
   const traverseList = ArrayF.List.Traversable.traverse;
   const genericTraverseOption = array.Traversable(option.Applicative).traverse;
@@ -30,6 +34,10 @@ async function load(src) {
     arrayEq,
     arrayOrd,
     listEq,
+    arrayShow,
+    listShow,
+    arrayIntercalate,
+    listIntercalate,
     traverseOption,
     traverseList,
     genericTraverseOption,
@@ -168,6 +176,50 @@ function arrayTraversalWorkloads(size) {
   ];
 }
 
+function showIntercalateWorkloads(size) {
+  const input = Array.from({ length: size }, (_, i) => i);
+  const listInput = fromArray(input);
+  const sparseInput = new Array(size);
+  const sparsePresent = [];
+  for (let i = 0; i < size; i += 4) {
+    sparseInput[i] = i;
+    sparsePresent.push(i);
+  }
+  const strings = input.map(String);
+  const listStrings = fromArray(strings);
+  const denseShowExpected = `[${strings.join(", ")}]`;
+  const sparseShowExpected = `[${sparsePresent.join(", ")}]`;
+  const intercalateExpected = strings.join(", ");
+
+  return [
+    {
+      name: "Array.Show dense",
+      run: ({ arrayShow }) => arrayShow.show(input),
+      expected: denseShowExpected,
+    },
+    {
+      name: "Array.Show sparse",
+      run: ({ arrayShow }) => arrayShow.show(sparseInput),
+      expected: sparseShowExpected,
+    },
+    {
+      name: "List.Show",
+      run: ({ listShow }) => listShow.show(listInput),
+      expected: denseShowExpected,
+    },
+    {
+      name: "Functions.intercalate Array",
+      run: ({ arrayIntercalate }) => arrayIntercalate(", ", strings),
+      expected: intercalateExpected,
+    },
+    {
+      name: "Functions.intercalate List",
+      run: ({ listIntercalate }) => listIntercalate(", ", listStrings),
+      expected: intercalateExpected,
+    },
+  ];
+}
+
 function measure(run, check, iterations) {
   let result;
   const start = performance.now();
@@ -208,6 +260,9 @@ for (const [size, iterations, makeWorkloads] of [
   [32, 500, dictApplyWorkloads],
   [512, 40, dictApplyWorkloads],
   [2048, 10, dictApplyWorkloads],
+  [32, 2000, showIntercalateWorkloads],
+  [512, 200, showIntercalateWorkloads],
+  [2048, 50, showIntercalateWorkloads],
 ]) {
   for (const workload of makeWorkloads(size)) {
     const prepare = (label, modules) => {
