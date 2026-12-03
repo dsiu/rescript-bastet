@@ -183,19 +183,57 @@ describe("Array.traverse", () => {
   module WithList = Functors.ArrayF.List.Traversable
   module WithPromise = Array.Traversable(Promise.Applicative)
 
-  RescriptMocha.Promise_.it("preserves Promise settlement order for empty and singleton inputs", async () => {
-    let empty = await Stdlib_Promise.race([
-      WithPromise.sequence([]),
-      Stdlib_Promise.resolve([99]),
-    ])
-    let value = Stdlib_Promise.resolve(1)
-    let traversal = WithPromise.sequence([value])
-    let same_depth = Promise.Apply.apply(
-      Promise.Apply.apply(Promise.Applicative.pure(_ => _ => [99]), value),
-      Stdlib_Promise.resolve([]),
+  RescriptMocha.Promise_.it(
+    "preserves Promise settlement order for empty, singleton, and multi-element inputs",
+    async () => {
+      let empty = await Stdlib_Promise.race([
+        WithPromise.sequence([]),
+        Stdlib_Promise.resolve([99]),
+      ])
+      let value = Stdlib_Promise.resolve(1)
+      let traversal = WithPromise.sequence([value])
+      let same_depth = Promise.Apply.apply(
+        Promise.Apply.apply(Promise.Applicative.pure(_ => _ => [99]), value),
+        Stdlib_Promise.resolve([]),
+      )
+      let singleton = await Stdlib_Promise.race([traversal, same_depth])
+      let first = Stdlib_Promise.resolve(1)
+      let second = Stdlib_Promise.resolve(2)
+      let pair_traversal = WithPromise.sequence([first, second])
+      let pair_depth = Promise.Apply.apply(
+        Promise.Apply.apply(Promise.Applicative.pure(_ => _ => [99, 98]), first),
+        Promise.Apply.apply(
+          Promise.Apply.apply(Promise.Applicative.pure(_ => _ => [98]), second),
+          Stdlib_Promise.resolve([]),
+        ),
+      )
+      let pair = await Stdlib_Promise.race([pair_traversal, pair_depth])
+      to_be(([], [1], [1, 2]), expect((empty, singleton, pair)), ...)
+    },
+  )
+
+  it("skips all-hole sparse arrays and earlier indices deleted by a callback", () => {
+    let holes: array<int> = %raw(`[, ,]`)
+    let hole_calls = []
+    let hole_result = WithOption.traverse(x => {
+      hole_calls->Stdlib_Array.push(x)
+      Some(x)
+    }, holes)
+    let shrink: array<int> = [1, 2]
+    let delete_index: (array<int>, int) => unit = %raw(`(xs, i) => { delete xs[i]; }`)
+    let shrink_calls = []
+    let shrink_result = WithOption.traverse(x => {
+      shrink_calls->Stdlib_Array.push(x)
+      if x == 2 {
+        delete_index(shrink, 0)
+      }
+      Some(x)
+    }, shrink)
+    to_be(
+      ([], Some([]), [2], Some([2])),
+      expect((hole_calls, hole_result, shrink_calls, shrink_result)),
+      ...
     )
-    let singleton = await Stdlib_Promise.race([traversal, same_depth])
-    to_be(([], [1]), expect((empty, singleton)), ...)
   })
 
   it("reads sparse inputs right to left and sees newly filled indices", () => {

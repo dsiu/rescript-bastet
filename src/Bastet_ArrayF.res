@@ -344,15 +344,26 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
 
     module I = Infix.Apply(A)
 
-    let traverse = (f, xs: array<'a>) => {
-      open I
-      Array.reduceRight(xs, A.pure([]), (x, acc) => {
-        let ff = x => y => Alt.alt([x], y)
-        let ap = A.pure(ff)
-        let ap1 = \"<*>"(ap, f(acc))
+    let prepend = x => suffix => list{x, ...suffix}
+    let finish = x => suffix => List.toArray(list{x, ...suffix})
 
-        \"<*>"(ap1, x)
+    let apply2 = (fn, fx, acc) => {
+      open I
+      \"<*>"(\"<*>"(A.pure(fn), fx), acc)
+    }
+
+    let traverse = (f, xs: array<'a>) => {
+      let pending = Array.reduceRight(xs, None, (pending, x) => {
+        let fx = f(x)
+        switch pending {
+        | None => Some(fx, A.pure(list{}))
+        | Some(prev_fx, suffixes) => Some(fx, apply2(prepend, prev_fx, suffixes))
+        }
       })
+      switch pending {
+      | None => A.pure([])
+      | Some(last_fx, suffixes) => apply2(finish, last_fx, suffixes)
+      }
     }
 
     module D = Default.Sequence({
