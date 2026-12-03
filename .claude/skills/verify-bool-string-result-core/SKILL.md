@@ -5,9 +5,9 @@ description: "Formally verify Bastet_Bool, Bastet_String, and Bastet_Result core
 
 # Verify `Bastet_Bool`, `Bastet_String`, and `Bastet_Result` Core
 
-**Property:** `Bastet_Bool` satisfies `Conjunctive`/`Disjunctive` monoid and medial magma, `Bounded`, `Heyting_Algebra`, `Involutive_Heyting_Algebra`, and `Boolean_Algebra` laws; `Bastet_String` satisfies unbounded `Monoid`, `Semigroup`, `Quasigroup` cancellativity, and `Loop` laws; and `Bastet_Result` core functors satisfy `Ord`/`Bounded`, `Semigroup`, `Alt`, `Monad`, `Extend`, `Bitraversable`, `note`/`hush`, and `Medial_Magma` laws.
+**Property:** `Bastet_Bool` satisfies `Conjunctive`/`Disjunctive` monoid and medial magma, `Bounded`, `Heyting_Algebra`, `Involutive_Heyting_Algebra`, and `Boolean_Algebra` laws; `Bastet_String` satisfies unbounded `Monoid`, `Semigroup`, `Quasigroup` cancellativity, and `Loop` laws; and `Bastet_Result` core functors satisfy `Ord`/`Bounded`, `Semigroup`, `Alt`, `Monad`, `Extend`, `Bitraversable`, and `note`/`hush` laws.
 
-**Harm if broken:** Incorrect boolean implication/negation breaks every downstream Heyting algebra (including `Bastet_Result.Many_Valued_Logic`); broken `Result.Ord`/`Semigroup`/`Alt`/`Medial_Magma` silently violates ordering, associativity, or bicommutativity.
+**Harm if broken:** Incorrect boolean implication/negation breaks every downstream Heyting algebra (including `Bastet_Result.Many_Valued_Logic`); broken `Result.Ord`/`Semigroup`/`Alt` silently violates ordering or associativity.
 
 ## Coverage and sync commit
 
@@ -15,7 +15,7 @@ description: "Formally verify Bastet_Bool, Bastet_String, and Bastet_Result core
 - **Covered code:**
   - `src/Bastet_Bool.res` — `Conjunctive`, `Disjunctive`, `Eq`, `Ord`, `Bounded`, `Lattice`, `Heyting_Algebra`, `Involutive_Heyting_Algebra`, `Boolean_Algebra`
   - `src/Bastet_String.res` — `Magma`, `Semigroup`, `Monoid`, `Quasigroup`, `Loop`, `Eq`, `Ord`
-  - `src/Bastet_Result.res` — `Magma`, `Medial_Magma`, `Semigroup`, `Functor`, `Bifunctor`, `Apply`, `Applicative`, `Monad`, `Alt`, `Extend`, `Eq`, `Ord`, `Bounded`, `Foldable`, `Bifoldable`, `Traversable`, `Bitraversable`, `note`, `hush` (lines 10–172, 324–471; `Many_Valued_Logic` is covered separately by `verify-result-heyting-algebra`)
+  - `src/Bastet_Result.res` — `Magma`, `Semigroup`, `Functor`, `Bifunctor`, `Apply`, `Applicative`, `Monad`, `Alt`, `Extend`, `Eq`, `Ord`, `Bounded`, `Foldable`, `Bifoldable`, `Traversable`, `Bitraversable`, `note`, `hush` (`Many_Valued_Logic` is covered separately by `verify-result-heyting-algebra`)
 - **Verification artifacts:**
   - `verification/bool-string-result-core/laws.smt2` — Z3 (`ALL`: `QF_SLIA` + `Bool`) checks
   - `verification/bool-string-result-core/verify.mjs` — single runner combining code-to-model sync checks, Z3 checks, and real-code replay
@@ -46,9 +46,6 @@ Every line is tagged `[PASS]`, `[FINDING]`, or `[FAIL]`:
 
 - **`[FAIL]` on `Model sync (...)`**: One of the covered modules changed without updating `laws.smt2` and `verify.mjs`. Update the SMT model and sync regexes to match the new compiled JS, then re-run.
 - **`[FAIL]` on `Z3: ...` or `Real code: ...`**: A previously proven law broke. Trace the counterexample against the compiled `.res.mjs`. This is a **real bug**.
-- **`[FINDING]` on `Result.Medial_Magma`**: **Known real bug** at commit `93e5600`. `Bastet_Result.Medial_Magma` (`src/Bastet_Result.res:63`) reuses `Result.Magma.append` (which drops `Error` when paired with `Ok` and otherwise combines `Ok`/`Ok` via `M.append`). Mixing `Error` and `Ok` across `(a <:> b) <:> (c <:> d)` vs `(a <:> c) <:> (b <:> d)` swaps the operand order passed to `M.append`, violating bicommutativity for any non-commutative medial magma `M` — including the library's own `Bastet_Int.Subtractive.Medial_Magma` (reproduces directly on `(Error(0), Ok(1), Ok(2), Error(0))`: `Ok(-1) !== Ok(1)`). Furthermore, `MEDIAL_MAGMA_F` accepts any `M: MAGMA` rather than requiring `M: MEDIAL_MAGMA`.
-
-  Because of this finding, `verify.mjs` exits with status `1` on commit `93e5600` with `10 passed, 1 finding(s), 0 failure(s)`.
 
 ## Step 4: Update the verification when changing covered files
 
@@ -62,9 +59,10 @@ Every line is tagged `[PASS]`, `[FINDING]`, or `[FAIL]`:
 - **Verified exhaustively (Z3):**
   - `Bastet_Bool` `Conjunctive`/`Disjunctive` Monoids & Medial_Magma, `Bounded`, `Heyting_Algebra`, `Involutive_Heyting_Algebra`, and `Boolean_Algebra`.
   - `Bastet_String` `Monoid`, `Semigroup`, `Quasigroup` cancellativity, and `Loop` over unbounded strings.
-  - `Bastet_Result` `Ord`/`Bounded`, `Semigroup` (over non-commutative `Seq Int`), `Alt`, and `Medial_Magma` (exposes Finding 1).
+  - `Bastet_Result` `Ord`/`Bounded`, `Semigroup` (over non-commutative `Seq Int`), and `Alt`.
 - **Verified by real-code execution (`verify.mjs`):**
-  - Exhaustive `Bastet_Bool` algebras, `Bastet_Result` `Monad`/`Extend`/`Alt`/`Bitraversable`/`note`/`hush`, and verbatim reproduction of the `Result.Medial_Magma` finding on `Bastet_Int.Subtractive.Medial_Magma`.
+  - Exhaustive `Bastet_Bool` algebras and `Bastet_Result` `Monad`/`Extend`/`Alt`/`Bitraversable`/`note`/`hush`.
 - **Not covered:**
+  - `Bastet_Result.Medial_Magma` (intentionally removed: `Result.Magma.append` cannot satisfy bicommutativity over non-commutative medial magmas when `Error` acts as an identity on `Ok`, matching `Bastet_Option` and other FP ecosystems).
   - `Bastet_Result.Many_Valued_Logic` (covered by `verify-result-heyting-algebra`).
   - `Bastet_Result.Unsafe.from_ok` / `from_error` exception behavior and `Show` formatting.

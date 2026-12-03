@@ -15,8 +15,6 @@ let result: ('a => 'c, 'b => 'c, result<'a, 'b>) => 'c = (f, g, a) =>
 
 module type MAGMA_F = (T: TYPE, M: MAGMA) => (MAGMA with type t = result<M.t, T.t>)
 
-module type MEDIAL_MAGMA_F = (T: TYPE, M: MAGMA) => (MEDIAL_MAGMA with type t = result<M.t, T.t>)
-
 module type SEMIGROUP_F = (T: TYPE, S: SEMIGROUP) => (SEMIGROUP with type t = result<S.t, T.t>)
 
 module type FUNCTOR_F = (T: TYPE) => (FUNCTOR with type t<'a> = result<'a, T.t>)
@@ -58,10 +56,6 @@ module Magma: MAGMA_F = (T: TYPE, M: MAGMA) => {
     | (Ok(a'), _) => Ok(a')
     | (Error(a'), _) => Error(a')
     }
-}
-
-module Medial_Magma: MEDIAL_MAGMA_F = (T: TYPE, M: MAGMA) => {
-  include Magma(T, M)
 }
 
 module Semigroup: SEMIGROUP_F = (T: TYPE, S: SEMIGROUP) => {

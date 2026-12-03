@@ -36,6 +36,16 @@ visited those slots.
 The original core `Float.Show` returned `"1."`. Update any snapshots or string
 comparisons that relied on the original core formatting.
 
+### `Result.Medial_Magma` removed
+
+Unlike upstream Bastet, `Bastet.Result` does not expose `Medial_Magma` or
+`MEDIAL_MAGMA_F`. Because `Result.Magma.append` ignores `Error` when paired
+with `Ok`, mixing `Error` and `Ok` reorders operands and violates
+bicommutativity for any non-commutative medial magma (such as
+`Bastet.Int.Subtractive.Medial_Magma`). Use `Bastet.Result.Semigroup` for
+associative combination of `Ok` values, matching `Bastet.Option` and common
+FP ecosystems (`Haskell`, `PureScript`, `Cats`, `fp-ts`).
+
 ### Date addition and ordering
 
 `Bastet.Date` adds timestamps as milliseconds since the Unix epoch. If a sum

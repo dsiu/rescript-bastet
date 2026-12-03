@@ -127,38 +127,3 @@
           (ra_val ta va (ra_tag tb tc) (ra_val tb vb tc vc))))))
 (check-sat)
 (pop)
-
-; ---------------------------------------------------------------------------
-; CHECK 5: Bastet_Result.Medial_Magma bicommutativity over Int.Subtractive.Medial_Magma
-;   Inner op: sub(x, y) = x - y (lawful medial magma: (a-b)-(c-d) == (a-c)-(b-d))
-;   Expects SAT (known bug: Error/Ok mixing swaps operands of non-commutative medial magma)
-; ---------------------------------------------------------------------------
-(echo "CHECK_5_RESULT_MEDIAL_MAGMA")
-(push)
-(declare-const ta Int) (declare-const va Int)
-(declare-const tb Int) (declare-const vb Int)
-(declare-const tc Int) (declare-const vc Int)
-(declare-const td Int) (declare-const vd Int)
-(assert (or (= ta 0) (= ta 1)))
-(assert (or (= tb 0) (= tb 1)))
-(assert (or (= tc 0) (= tc 1)))
-(assert (or (= td 0) (= td 1)))
-(define-fun rm_tag ((t1 Int) (t2 Int)) Int
-  (ite (or (= t1 1) (= t2 1)) 1 0))
-(define-fun rm_val ((t1 Int) (v1 Int) (t2 Int) (v2 Int)) Int
-  (ite (and (= t1 1) (= t2 1)) (- v1 v2)
-    (ite (= t2 1) v2 v1)))
-(define-fun ab_t () Int (rm_tag ta tb))
-(define-fun ab_v () Int (rm_val ta va tb vb))
-(define-fun cd_t () Int (rm_tag tc td))
-(define-fun cd_v () Int (rm_val tc vc td vd))
-(define-fun ac_t () Int (rm_tag ta tc))
-(define-fun ac_v () Int (rm_val ta va tc vc))
-(define-fun bd_t () Int (rm_tag tb td))
-(define-fun bd_v () Int (rm_val tb vb td vd))
-(assert (or
-  (not (= (rm_tag ab_t cd_t) (rm_tag ac_t bd_t)))
-  (not (= (rm_val ab_t ab_v cd_t cd_v) (rm_val ac_t ac_v bd_t bd_v)))))
-(check-sat)
-(get-value (ta va tb vb tc vc td vd))
-(pop)
