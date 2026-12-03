@@ -415,12 +415,19 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
   }
 
   module Show: SHOW_F = (S: SHOW) => {
-    module F = Functions.Foldable(Foldable)
-    module M = F.Monoid(String.Monoid)
-
     type t = array<S.t>
 
-    let show = xs => "[" ++ (M.intercalate(~separator=", ", Functor.map(S.show, xs)) ++ "]")
+    let step = (acc, x) =>
+      switch acc {
+      | None => Some(S.show(x))
+      | Some(s) => Some(s ++ ", " ++ S.show(x))
+      }
+
+    let show = xs =>
+      switch A.fold_left(step, None, xs) {
+      | None => "[]"
+      | Some(s) => "[" ++ s ++ "]"
+      }
   }
 
   module Invariant: INVARIANT with type t<'a> = array<'a> = {
