@@ -22,10 +22,6 @@ module type SEMIGROUP_F = (S: SEMIGROUP) => (SEMIGROUP with type t = option<S.t>
 
 module type MONOID_F = (S: SEMIGROUP) => (MONOID with type t = option<S.t>)
 
-module type QUASIGROUP_F = (Q: QUASIGROUP) => (QUASIGROUP with type t = option<Q.t>)
-
-module type LOOP_F = (L: LOOP) => (LOOP with type t = option<L.t>)
-
 module type EQ_F = (E: EQ) => (EQ with type t = option<E.t>)
 
 module type ORD_F = (O: ORD) => (ORD with type t = option<O.t>)
@@ -88,16 +84,6 @@ module Semigroup = (S: SEMIGROUP) => {
 
 module Monoid: MONOID_F = (S: SEMIGROUP) => {
   include Semigroup(S)
-
-  let empty = None
-}
-
-module Quasigroup: QUASIGROUP_F = (Q: QUASIGROUP) => {
-  include Magma(Q)
-}
-
-module Loop: LOOP_F = (L: LOOP) => {
-  include Quasigroup(L)
 
   let empty = None
 }

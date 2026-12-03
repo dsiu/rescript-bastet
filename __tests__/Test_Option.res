@@ -39,15 +39,15 @@ describe("Option", () => {
 
   it("combines present payloads in order and treats None as the identity", () => {
     module M = Option.Monoid(String.Semigroup)
-    module L = Option.Loop(Int.Additive.Loop)
+    module IM = Option.Monoid(Int.Additive.Semigroup)
     let pairs = [(Some("a"), Some("b")), (Some("a"), None), (None, Some("b")), (None, None)]
     to_be(
       ([Some("ab"), Some("a"), Some("b"), None], None, Some(7), Some(4)),
       expect((
         pairs->Stdlib.Array.map(((left, right)) => M.append(left, right)),
         M.empty,
-        L.append(Some(3), Some(4)),
-        L.append(L.empty, Some(4)),
+        IM.append(Some(3), Some(4)),
+        IM.append(IM.empty, Some(4)),
       )),
       ...
     )

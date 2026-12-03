@@ -46,6 +46,21 @@ bicommutativity for any non-commutative medial magma (such as
 associative combination of `Ok` values, matching `Bastet.Option` and common
 FP ecosystems (`Haskell`, `PureScript`, `Cats`, `fp-ts`).
 
+### `Option.Quasigroup` and `Option.Loop` removed
+
+Unlike upstream Bastet, `Bastet.Option` does not expose `Quasigroup`, `Loop`,
+`QUASIGROUP_F`, or `LOOP_F`, and `Bastet.Functors.OptionF` omits the
+corresponding `Quasigroup` instantiations (`Int.Additive.Quasigroup`,
+`Int.Multiplicative.Quasigroup`, `Int.Subtractive`,
+`Float.Additive.Quasigroup`, `Float.Multiplicative.Quasigroup`,
+`Float.Subtractive`, and `Float.Divisive`). Because `Option.Magma.append`
+adjoins `None` as a fresh identity element, any inner quasigroup with an
+identity (or any neutral pair `a <:> e = a`, such as `Bastet.Int.Additive` or
+`Bastet.Int.Subtractive` with `0`) violates cancellativity:
+`Some(a) <:> Some(e) == Some(a) == Some(a) <:> None` while `Some(e) != None`.
+Use `Bastet.Option.Semigroup` or `Bastet.Option.Monoid` instead, matching
+common FP ecosystems (`Haskell`, `PureScript`, `Cats`, `fp-ts`).
+
 ### Date addition and ordering
 
 `Bastet.Date` adds timestamps as milliseconds since the Unix epoch. If a sum
