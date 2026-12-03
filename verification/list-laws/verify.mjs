@@ -69,9 +69,9 @@ const syncChecks = [
     pattern: /function fold_right\(f, init, xs\) \{\s*return Stdlib_List\.reduceReverse\(xs, init, \(a, b\) => f\(b, a\)\);\s*\}/,
   },
   {
-    name: "Model sync (List.Traversable.traverse uses reduceReverse applying f(acc) before x)",
+    name: "Model sync (List.Traversable.traverse reverses xs and combines singleton, cons4 batches, and cons left-to-right)",
     pattern:
-      /let traverse = \(f, xs\) => Stdlib_List\.reduceReverse\(xs, A\.pure\(\/\* \[\] \*\/0\), \(x, acc\) => \{[\s\S]*?let ap1 = I\.\$less\$star\$great\(ap, f\(acc\)\);\s*return I\.\$less\$star\$great\(ap1, x\);/,
+      /let traverse = \(f, xs\) => \{\s*let match = Stdlib_List\.reverse\(xs\);[\s\S]*?let _acc = A\.map\(singleton, f\(match\.hd\)\);[\s\S]*?let batch = A\.apply\(A\.apply\(A\.apply\(A\.map\(cons4, fa\), fb\), fc\), fd\);[\s\S]*?_acc = A\.apply\(batch, acc\);[\s\S]*?_acc = A\.apply\(A\.map\(cons, f\(d\)\), acc\);[\s\S]*?return A\.pure\(\/\* \[\] \*\/0\);/,
   },
   {
     name: "Model sync (List.Eq checks length equality before Stdlib_List.equal)",
@@ -127,7 +127,7 @@ for (const [key, label] of [
   ["CHECK_1_ALT_PLUS_UNBOUNDED", "Z3: List.Alt & List.Plus associativity and identity (unbounded)"],
   ["CHECK_2_EQ_UNBOUNDED", "Z3: List.Eq equivalence relation (unbounded)"],
   ["CHECK_3_FOLDABLE_ORDER", "Z3: List.Foldable fold_left/fold_right order duality (non-commutative)"],
-  ["CHECK_4_TRAVERSABLE_ORDER", "Z3: List.Traversable reduceReverse preserves left-to-right element & effect order"],
+  ["CHECK_4_TRAVERSABLE_ORDER", "Z3: List.Traversable reverse + singleton + cons/cons4 preserves left-to-right element & effect order"],
 ]) {
   const { status, rest } = checkStatus(key);
   if (status === "unsat") {

@@ -24,6 +24,10 @@ async function load(src) {
   const traverseList = ArrayF.List.Traversable.traverse;
   const genericTraverseOption = array.Traversable(option.Applicative).traverse;
   const genericTraverseList = array.Traversable(list.Applicative).traverse;
+  const listTraverseOption = list.Traversable(option.Applicative).traverse;
+  const listTraverseList = list.Traversable(list.Applicative).traverse;
+  const dictTraverseOption = dict.Traversable(option.Applicative).traverse;
+  const dictTraverseList = dict.Traversable(list.Applicative).traverse;
   return {
     array,
     list,
@@ -34,6 +38,10 @@ async function load(src) {
     traverseList,
     genericTraverseOption,
     genericTraverseList,
+    listTraverseOption,
+    listTraverseList,
+    dictTraverseOption,
+    dictTraverseList,
     dict,
   };
 }
@@ -168,6 +176,59 @@ function arrayTraversalWorkloads(size) {
   ];
 }
 
+function listTraversalWorkloads(size) {
+  const input = Array.from({ length: size }, (_, i) => i);
+  const listInput = fromArray(input);
+  const increment = x => x + 1;
+  const branchBits = new Map([1, 3, 5, 7].map((n, i) => [Math.floor(size * n / 8), 3 - i]));
+  const choices = x => branchBits.has(x) ? fromArray([x + 1, -(x + 1)]) : fromArray([x + 1]);
+  const branches = Array.from({ length: 16 }, (_, mask) => input.map(x => {
+    const bit = branchBits.get(x);
+    return bit !== undefined && (mask & (1 << bit)) !== 0 ? -(x + 1) : x + 1;
+  }));
+  return [
+    {
+      name: "List.Traversable Option",
+      run: ({ listTraverseOption }) => listTraverseOption(increment, listInput),
+      expected: input.map(increment),
+      toArray,
+    },
+    {
+      name: "List.Traversable List",
+      run: ({ listTraverseList }) => listTraverseList(choices, listInput),
+      expected: branches,
+      toArray: result => toArray(result).map(toArray),
+    },
+  ];
+}
+
+function dictTraversalWorkloads(size) {
+  const entries = Array.from({ length: size }, (_, i) => [`key${i}`, i]);
+  const input = Object.fromEntries(entries);
+  const increment = x => x + 1;
+  const branchBits = new Map([1, 3, 5, 7].map((n, i) => [Math.floor(size * n / 8), 3 - i]));
+  const choices = x => branchBits.has(x) ? fromArray([x + 1, -(x + 1)]) : fromArray([x + 1]);
+  const expectedOption = entries.map(([key, value]) => [key, increment(value)]);
+  const branches = Array.from({ length: 16 }, (_, mask) => entries.map(([key, value]) => {
+    const bit = branchBits.get(value);
+    return [key, bit !== undefined && (mask & (1 << bit)) !== 0 ? -(value + 1) : value + 1];
+  }));
+  return [
+    {
+      name: "Dict.Traversable Option",
+      run: ({ dictTraverseOption }) => dictTraverseOption(increment, input),
+      expected: expectedOption,
+      toArray: Object.entries,
+    },
+    {
+      name: "Dict.Traversable List",
+      run: ({ dictTraverseList }) => dictTraverseList(choices, input),
+      expected: branches,
+      toArray: result => toArray(result).map(Object.entries),
+    },
+  ];
+}
+
 function measure(run, check, iterations) {
   let result;
   const start = performance.now();
@@ -205,6 +266,12 @@ for (const [size, iterations, makeWorkloads] of [
   [128, 200, arrayTraversalWorkloads],
   [512, 50, arrayTraversalWorkloads],
   [2048, 5, arrayTraversalWorkloads],
+  [128, 200, listTraversalWorkloads],
+  [512, 50, listTraversalWorkloads],
+  [2048, 10, listTraversalWorkloads],
+  [32, 400, dictTraversalWorkloads],
+  [128, 100, dictTraversalWorkloads],
+  [512, 20, dictTraversalWorkloads],
   [32, 500, dictApplyWorkloads],
   [512, 40, dictApplyWorkloads],
   [2048, 10, dictApplyWorkloads],

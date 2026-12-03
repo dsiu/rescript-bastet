@@ -137,23 +137,49 @@ module Traversable: TRAVERSABLE_F = (A: APPLICATIVE) => {
 
   include (Foldable: FOLDABLE with type t<'a> := t<'a>)
 
-  module I = Infix.Apply(A)
+  let cons = y => ys => list{y, ...ys}
+  let cons4 = a => b => c => d => ys => list{a, b, c, d, ...ys}
+  let singleton = y => list{y}
 
-  let traverse_with_index = (f, a) => {
-    open I
-    let branches = fold_left_keys(
-      (acc, k, v) => \"<*>"(\"<$>"(entries => value => list{(k, value), ...entries}, acc), f(k, v)),
-      A.pure(list{}),
-      a,
-    )
-    A.map(
-      entries => List.reduceReverse(entries, Dict.make(), (dict, (k, v)) => insert(k, v, dict)),
-      branches,
-    )
+  let build_dict = (keys, values) => {
+    let dict = Dict.make()
+    let rec fill = (i, ys) =>
+      switch ys {
+      | list{} => dict
+      | list{v, ...tl} =>
+        let _ = insert(Array.getUnsafe(keys, i), v, dict)
+        fill(i + 1, tl)
+      }
+    fill(0, values)
   }
 
-  //  let traverse = Obj.magic(\"<."(traverse_with_index, Function.const))
-  let traverse = Obj.magic((f, ta) => traverse_with_index((_, a) => f(a), ta))
+  let combine = (keys, fxs) => {
+    let len = Array.length(fxs)
+    let rec go = (acc, i) =>
+      if i >= 3 {
+        let fa = Array.getUnsafe(fxs, i - 3)
+        let fb = Array.getUnsafe(fxs, i - 2)
+        let fc = Array.getUnsafe(fxs, i - 1)
+        let fd = Array.getUnsafe(fxs, i)
+        let batch = A.apply(A.apply(A.apply(A.map(cons4, fa), fb), fc), fd)
+        go(A.apply(batch, acc), i - 4)
+      } else if i >= 0 {
+        go(A.apply(A.map(cons, Array.getUnsafe(fxs, i)), acc), i - 1)
+      } else {
+        acc
+      }
+    let branches = go(A.map(singleton, Array.getUnsafe(fxs, len - 1)), len - 2)
+    A.map(values => build_dict(keys, values), branches)
+  }
+
+  let traverse = (f, a) => {
+    let keys = Dict.keysToArray(a)
+    if Array.length(keys) == 0 {
+      A.map(_ => Dict.make(), A.pure())
+    } else {
+      combine(keys, Array.map(keys, key => f(Dict.getUnsafe(a, key))))
+    }
+  }
 
   module D = Default.Sequence({
     type rec t<'a> = dict<'a>
