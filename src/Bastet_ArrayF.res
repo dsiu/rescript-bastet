@@ -310,16 +310,7 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
     }
 
     module Fold_Map_Plus = (P: PLUS) => {
-      module D = Default.Fold_Map_Plus(
-        P,
-        {
-          type t<'a> = array<'a>
-
-          let (fold_left, fold_right) = (fold_left, fold_right)
-        },
-      )
-
-      let fold_map = D.fold_map_default_left
+      let fold_map = (f, xs) => Array.reduceRight(xs, P.empty, (acc, x) => P.alt(f(x), acc))
     }
   }
 

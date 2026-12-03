@@ -200,12 +200,18 @@ The `Dict.apply` cases vary the number of input keys independently of the
 number of functions. Every function sees the same keys, and the first
 function's results win. The size column counts input keys.
 
+The `Array.Fold_Map_Plus List` and `List.Fold_Map_Plus List` cases measure
+`Bastet.Functors.ArrayF.List.Fold_Map_Plus` and
+`Bastet.Functors.ListF.List.Fold_Map_Plus`, mapping each input element to a
+four-element list. Their sizes count input elements.
+
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
 Use `e34ab1e` as the baseline for Array and List `flat_map` and `apply`,
 `69ef7d6` for `List.Eq`, `e053289` for `Array.traverse`, `cd80e08` for
 `Dict.apply`, `865251b` for `Array.Eq`, `17b9a6a` for generic
-`Array.Traversable`, and `648038e` for `Array.Ord`.
+`Array.Traversable`, `648038e` for `Array.Ord`, and `821c659` for
+`Array.Fold_Map_Plus List` and `List.Fold_Map_Plus List`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.

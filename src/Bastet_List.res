@@ -88,16 +88,14 @@ module Foldable: FOLDABLE with type t<'a> = list<'a> = {
   }
 
   module Fold_Map_Plus = (P: PLUS) => {
-    module D = Bastet_Default.Fold_Map_Plus(
-      P,
-      {
-        type t<'a> = list<'a>
-
-        let (fold_left, fold_right) = (fold_left, fold_right)
-      },
-    )
-
-    let fold_map = D.fold_map_default_left
+    let fold_map = (f, xs) => {
+      let rec loop = (acc, rest) =>
+        switch rest {
+        | list{} => acc
+        | list{hd, ...tl} => loop(P.alt(f(hd), acc), tl)
+        }
+      loop(P.empty, List.reverse(xs))
+    }
   }
 }
 
