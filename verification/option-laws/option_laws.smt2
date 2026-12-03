@@ -22,7 +22,7 @@
     (ite (= tb 0) 1
       (ite (< va vb) -1 (ite (> va vb) 1 0)))))
 
-; Bastet_Option.Magma/Semigroup/Monoid/Quasigroup/Loop.append over (Int, +)
+; Bastet_Option.Magma/Semigroup/Monoid.append over (Int, +)
 (define-fun opt_add_tag ((ta Int) (tb Int)) Int
   (ite (and (= ta 0) (= tb 0)) 0 1))
 
@@ -111,27 +111,4 @@
     (opt_alt_tag ta (opt_alt_tag tb tc))
     (opt_alt_val ta va (opt_alt_tag tb tc) (opt_alt_val tb vb tc vc))))))
 (check-sat)
-(pop)
-
-; ---------------------------------------------------------------------------
-; CHECK 4: Option.Quasigroup / Loop cancellativity over Int.Additive
-; Expects SAT (known bug: Some(a) <:> Some(0) == Some(a) == Some(a) <:> None)
-; ---------------------------------------------------------------------------
-(echo "CHECK_4_QUASIGROUP_CANCELLATIVE")
-(push)
-(declare-const ta Int) (declare-const va Int)
-(declare-const tb Int) (declare-const vb Int)
-(declare-const tc Int) (declare-const vc Int)
-(assert (valid_opt ta va))
-(assert (valid_opt tb vb))
-(assert (valid_opt tc vc))
-(assert (or
-  (and (opt_eq (opt_add_tag ta tb) (opt_add_val ta va tb vb)
-               (opt_add_tag ta tc) (opt_add_val ta va tc vc))
-       (not (opt_eq tb vb tc vc)))
-  (and (opt_eq (opt_add_tag tb ta) (opt_add_val tb vb ta va)
-               (opt_add_tag tc ta) (opt_add_val tc vc ta va))
-       (not (opt_eq tb vb tc vc)))))
-(check-sat)
-(get-value (ta va tb vb tc vc))
 (pop)

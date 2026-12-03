@@ -64,6 +64,32 @@ generally, while `excluded_middle` (for any non-trivial `Ok`) and `involution`
 (when a sub-algebra has values strictly between `bottom` and `top`) hold only up
 to `Quasireflexive_Eq`.
 
+### `Option.Quasigroup` and `Option.Loop` removed
+
+Unlike upstream Bastet, `Bastet.Option` does not expose `Quasigroup`, `Loop`,
+`QUASIGROUP_F`, or `LOOP_F`, and `Bastet.Functors.OptionF` omits the
+corresponding `Quasigroup` instantiations (`Int.Additive.Quasigroup`,
+`Int.Multiplicative.Quasigroup`, `Int.Subtractive`,
+`Float.Additive.Quasigroup`, `Float.Multiplicative.Quasigroup`,
+`Float.Subtractive`, and `Float.Divisive`).
+
+- **Decision (algebra / category theory):** `Option` (`S -> S + 1`) freely
+  adjoins `None` as a fresh unit element, which is the standard left adjoint
+  lifting a `Semigroup` to a `Monoid`. It cannot lift a `Quasigroup` or `Loop`
+  because any inner quasigroup with an identity or neutral pair `a <:> e = a`
+  (such as `Bastet.Int.Additive` or `Bastet.Int.Subtractive` with `0`, and
+  every non-empty `Loop`) violates cancellativity:
+  `Some(a) <:> Some(e) == Some(a) == Some(a) <:> None` while `Some(e) != None`.
+  This matches `Result.Medial_Magma` and common FP ecosystems (`Haskell`,
+  `PureScript`, `Cats`, `fp-ts`), which provide `Monoid` for `Option`/`Maybe`
+  but omit `Quasigroup`/`Loop`.
+- **Implication & migration:** This is a breaking API removal relative to
+  upstream Bastet. Callers combining `option<'a>` values should use
+  `Bastet.Option.Semigroup` or `Bastet.Option.Monoid` (and
+  `Bastet.Functors.OptionF.*.Semigroup` / `Monoid`) instead; callers that need
+  cancellative/invertible operations should operate on the unwrapped inner
+  quasigroup/loop directly.
+
 ### Date addition and ordering
 
 `Bastet.Date` adds timestamps as milliseconds since the Unix epoch. If a sum

@@ -2,8 +2,8 @@
 // Formal verification runner for Bastet_Option (src/Bastet_Option.res -> src/Bastet_Option.res.mjs).
 // Combines:
 //   1. Code-to-model sync checks on src/Bastet_Option.res.mjs
-//   2. Z3 QF_LIA exhaustive checks on Ord/Eq, Monoid/Semigroup, Alt/Plus, and Quasigroup/Loop
-//   3. Real-code replay on Monad, Applicative, Alternative, Traversable, Foldable, and Quasigroup
+//   2. Z3 QF_LIA exhaustive checks on Ord/Eq, Monoid/Semigroup, and Alt/Plus
+//   3. Real-code replay on Monad, Applicative, Alternative, Traversable, and Foldable
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -50,9 +50,9 @@ const syncChecks = [
       /function Ord\(O\) \{[\s\S]*?return O\.compare\(Primitive_option\.valFromOption\(a\), Primitive_option\.valFromOption\(b\)\);[\s\S]*?return "greater_than";[\s\S]*?return "less_than";[\s\S]*?return "equal_to";/,
   },
   {
-    name: "Model sync (Option.Quasigroup/Loop reuse Option.Magma.append with None as identity)",
+    name: "Model sync (Option.Semigroup/Monoid reuse Option.Magma.append with None as identity)",
     pattern:
-      /function Quasigroup\(Q\) \{[\s\S]*?Q\.append\(a\$1, Primitive_option\.valFromOption\(b\)\)[\s\S]*?function Loop\(L\) \{[\s\S]*?L\.append\(a\$1, Primitive_option\.valFromOption\(b\)\)[\s\S]*?empty: undefined/,
+      /function Semigroup\(S\) \{[\s\S]*?S\.append\(a\$1, Primitive_option\.valFromOption\(b\)\)[\s\S]*?function Monoid\(S\) \{[\s\S]*?S\.append\(a\$1, Primitive_option\.valFromOption\(b\)\)[\s\S]*?empty: undefined/,
   },
   {
     name: "Model sync (Option.Alt.alt returns first Some or falls back to b)",
@@ -117,22 +117,8 @@ for (const [key, label] of [
   }
 }
 
-{
-  const { status, rest } = checkStatus("CHECK_4_QUASIGROUP_CANCELLATIVE");
-  if (status === "unsat") {
-    pass("Z3: Option.Quasigroup cancellativity");
-  } else if (status === "sat") {
-    finding(
-      "Z3: Option.Quasigroup / Option.Loop violates cancellativity whenever inner Q has an identity element",
-      `counterexample ${rest} — Some(a) <:> Some(0) === Some(a) === Some(a) <:> None`
-    );
-  } else {
-    fail("Z3: Option.Quasigroup cancellativity", `unexpected Z3 output: ${status} ${rest}`);
-  }
-}
-
 // ---------------------------------------------------------------------------
-// 3. Real-code replay on Option.Monad, Alternative, Traversable, Quasigroup
+// 3. Real-code replay on Option.Monad, Alternative, Traversable
 // ---------------------------------------------------------------------------
 const OptIntEq = Bastet_Option.Eq(Bastet_Int.Eq);
 const OptIntEq1 = { eq: OptIntEq.eq };
@@ -192,25 +178,17 @@ const OptIntEq1 = { eq: OptIntEq.eq };
   }
 }
 
-// Reproduce the Option.Quasigroup / Option.Loop cancellativity finding on real compiled code
+// Ensure unlawful Option.Quasigroup and Option.Loop are not exposed
 {
-  const QAdd = Bastet_Option.Quasigroup(Bastet_Int.Additive.Quasigroup);
-  const VQAdd = Bastet_Verify.Compare.Quasigroup(QAdd)(OptIntEq);
-  const QSub = Bastet_Option.Quasigroup(Bastet_Int.Subtractive.Quasigroup);
-  const VQSub = Bastet_Verify.Compare.Quasigroup(QSub)(OptIntEq);
-
-  const addOk = VQAdd.cancellative(1, 0, undefined);
-  const subOk = VQSub.cancellative(1, 0, undefined);
-
-  if (addOk === false && subOk === false) {
-    pass(
-      "Real code: Option.Quasigroup reproduces Z3 finding on both Int.Additive and Int.Subtractive",
-      "cancellative(Some(1), Some(0), None) === false"
-    );
+  if (Bastet_Option.Quasigroup === undefined && Bastet_Option.Loop === undefined) {
+    pass("Real code: unlawful Option.Quasigroup and Option.Loop are not exposed");
   } else {
     fail(
-      "Real code: Option.Quasigroup diverged from Z3 finding",
-      JSON.stringify({ addOk, subOk })
+      "Real code: unlawful Option.Quasigroup or Option.Loop is still exported",
+      JSON.stringify({
+        Quasigroup: typeof Bastet_Option.Quasigroup,
+        Loop: typeof Bastet_Option.Loop,
+      })
     );
   }
 }
