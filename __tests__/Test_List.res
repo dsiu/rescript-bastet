@@ -62,3 +62,49 @@ describe("List.Eq", () => {
     to_be((false, [(11, 1), (12, 3)]), expect((result, compared)), ...)
   })
 })
+
+describe("List.Unfoldable", () => {
+  it("handles empty, singleton, and ordered unfolds while invoking the step in seed order", () => {
+    let empty = List.Unfoldable.unfold(_ => None, 0)
+    let singleton = List.Unfoldable.unfold(n =>
+      switch n {
+      | 0 => Some(42, 1)
+      | _ => None
+      }
+    , 0)
+    let seen = []
+    let ordered = List.Unfoldable.unfold(n => {
+      Stdlib_Array.push(seen, n)
+      switch n > 0 {
+      | true => Some(n * 10, n - 1)
+      | false => None
+      }
+    }, 3)
+    to_be(
+      (list{}, list{42}, list{30, 20, 10}, [3, 2, 1, 0]),
+      expect((empty, singleton, ordered, seen)),
+      ...
+    )
+  })
+
+  it("unfolds large sequences without overflowing the call stack", () => {
+    let count = 50000
+    let result = List.Unfoldable.unfold(n =>
+      switch n < count {
+      | true => Some(n, n + 1)
+      | false => None
+      }
+    , 0)
+    let as_array = Stdlib_List.toArray(result)
+    to_be(
+      (count, Some(0), Some(25000), Some(count - 1)),
+      expect((
+        Stdlib_Array.length(as_array),
+        Stdlib_Array.get(as_array, 0),
+        Stdlib_Array.get(as_array, 25000),
+        Stdlib_Array.get(as_array, count - 1),
+      )),
+      ...
+    )
+  })
+})
