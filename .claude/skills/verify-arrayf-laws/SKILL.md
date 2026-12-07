@@ -11,10 +11,10 @@ description: "Formally verify Bastet_ArrayF (src/Bastet_ArrayF.res) Eq, Ord, and
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
-  - `src/Bastet_ArrayF.res` — `Traversable` (`prepend`, `finish`, `apply2`, `traverse`, lines 336–378), `Eq` (lines 383–393), and `Ord` (lines 395–415)
-  - `src/Bastet_ArrayF.res.mjs` — compiled JS for `Traversable` (lines 120–165), `Eq` (lines 166–189), and `Ord` (lines 190–237)
+  - `src/Bastet_ArrayF.res` — `Foldable.Fold_Map_Plus`, `Unfoldable.unfold`, `Traversable` (`prepend`, `finish`, `apply2`, `traverse`), `Eq`, and `Ord`
+  - `src/Bastet_ArrayF.res.mjs` — compiled JS for `Foldable.Fold_Map_Plus`, `Unfoldable`, `Traversable`, `Eq`, and `Ord`
 - **Verification artifacts:**
   - `verification/arrayf-laws/arrayf_ord_eq.smt2` — Z3 `AUFLIA` unbounded-length proof of `Ord`/`Eq` total-order laws, `Eq`–`Ord` consistency, Float64 loop index exactness, and negative-length loop guard check
   - `verification/arrayf-laws/verify.mjs` — single runner combining code-to-model sync checks on `src/Bastet_ArrayF.res.mjs`, Z3 proofs, exhaustive 64,000-triple real-code `Eq`/`Ord` checks, Free-Applicative AST equivalence (`n = 0..16`), and Traversable law checks
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_ArrayF (src/Bastet_ArrayF.res) Eq, Ord, and
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_ArrayF.res
+git diff 505c817 -- src/Bastet_ArrayF.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_ArrayF.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.
@@ -48,6 +48,8 @@ Every line is tagged `[PASS]`, `[FINDING]`, or `[FAIL]`:
 - **`[FAIL]` on `Real code: Eq & Ord ...` or `Real code: Traversable ...`**: The compiled `src/Bastet_ArrayF.res.mjs` broke an `Eq`/`Ord` law, diverged from the canonical right-fold Free-Applicative AST or effect order, or violated a Traversable law on dense arrays. This is a **real bug** in your change.
 - **`[FAIL]` on `Z3: Eq/Ord loop ...`**: A previously proven termination property broke. Inspect the Z3 output and trace it against `src/Bastet_ArrayF.res.mjs`. This is a **real bug** unless the SMT model was edited incorrectly.
 
+Baseline output on commit `505c817`: `16 passed, 0 finding(s), 0 failure(s)` (exit status `0`).
+
 ## Step 4: Update the verification when changing `src/Bastet_ArrayF.res`
 
 If your change intentionally modifies `Eq`, `Ord`, or `Traversable` in `src/Bastet_ArrayF.res`:
@@ -68,8 +70,10 @@ If your change intentionally modifies `Eq`, `Ord`, or `Traversable` in `src/Bast
   - Exhaustive `Eq` and `Ord` total-order and consistency checks over all 40 arrays (64,000 triples) of length `0..3` over `{0, 1, 2}`.
   - Exact Free-Applicative AST, `pure`/`apply` count, and left-to-right leaf-order equivalence of `Traversable.traverse` with the canonical right-fold for lengths `n = 0..16`.
   - Traversable Identity (dense), Composition (`Array ∘ Option`), Naturality (`Option -> Array`), and non-commutative `Result` left-to-right error precedence.
+  - `Foldable.Fold_Map_Plus` order preservation, sparse hole skipping, and left-bias.
+  - `Unfoldable.unfold` order preservation and 50,000-element stack safety.
 - **Not covered:**
   - Raw JS sparse arrays with holes (out-of-scope JS interop; `Traversable.traverse` preserves ReScript `Stdlib.Array.reduceRight` semantics).
-  - `Bastet_ArrayF.zip_with`, `Unfoldable.unfold`, `Extend.extend`, and `Foldable`.
+  - `Bastet_ArrayF.zip_with`, `Extend.extend`, and `Show`.
   - Hostile getters/Proxies mutating an array mid-traversal or mid-comparison.
-  - Unlawful element `O: ORD` instances (e.g., `Float.Ord` with `NaN`).
+  - Unlawful custom element `O: ORD` instances.

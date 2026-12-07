@@ -75,6 +75,11 @@ const syncChecks = [
     pattern:
       /let Foldable_Fold_Map_Plus = funarg => \{\s*let D = Bastet_Default\.Fold_Map_Plus\(funarg\)\(\{\s*fold_left: fold_left,\s*fold_right: fold_right\s*\}\);\s*return \{\s*fold_map: D\.fold_map_default_right\s*\};\s*\};/,
   },
+  {
+    name: "Model sync (Unfoldable.unfold uses tail-recursive loop and Stdlib_List.toArray(acc).toReversed())",
+    pattern:
+      /let unfold = \(f, init\) => \{\s*let _acc = \/\* \[\] \*\/0;\s*let _seed = init;\s*while \(true\) \{[\s\S]*?return Stdlib_List\.toArray\(acc\)\.toReversed\(\);/,
+  },
 ];
 
 for (const check of syncChecks) {
@@ -388,6 +393,27 @@ function makeFreeApplicative() {
     fail(
       "Real code: Array.Foldable.Fold_Map_Plus mismatch",
       JSON.stringify({ listOut, sparseOut, optOut, dictOut })
+    );
+  }
+}
+
+// Unfoldable.unfold order and 50k stack safety
+{
+  const empty = Bastet_Array.Unfoldable.unfold(() => undefined, 0);
+  const small = Bastet_Array.Unfoldable.unfold((n) => (n < 5 ? [n, n + 1] : undefined), 0);
+  const large = Bastet_Array.Unfoldable.unfold((n) => (n < 50000 ? [n, n + 1] : undefined), 0);
+  if (
+    empty.length === 0 &&
+    JSON.stringify(small) === "[0,1,2,3,4]" &&
+    large.length === 50000 &&
+    large[0] === 0 &&
+    large[49999] === 49999
+  ) {
+    pass("Real code: Array.Unfoldable.unfold preserves exact order and 50k stack safety");
+  } else {
+    fail(
+      "Real code: Array.Unfoldable.unfold mismatch",
+      JSON.stringify({ emptyLen: empty.length, small, largeLen: large.length, first: large[0], last: large[49999] })
     );
   }
 }

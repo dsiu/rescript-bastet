@@ -11,7 +11,7 @@ description: "Formally verify Bastet_Bool, Bastet_String, and Bastet_Result core
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_Bool.res` — `Conjunctive`, `Disjunctive`, `Eq`, `Ord`, `Bounded`, `Lattice`, `Heyting_Algebra`, `Involutive_Heyting_Algebra`, `Boolean_Algebra`
   - `src/Bastet_String.res` — `Magma`, `Semigroup`, `Monoid`, `Quasigroup`, `Loop`, `Eq`, `Ord`
@@ -25,7 +25,7 @@ description: "Formally verify Bastet_Bool, Bastet_String, and Bastet_Result core
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_Bool.res src/Bastet_String.res src/Bastet_Result.res
+git diff 505c817 -- src/Bastet_Bool.res src/Bastet_String.res src/Bastet_Result.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to those files, this check does not need to be re-run. If it is non-empty, proceed to Step 2.

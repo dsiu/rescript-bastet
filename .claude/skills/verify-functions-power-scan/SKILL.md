@@ -11,9 +11,9 @@ description: "Formally verify Bastet_Functions (src/Bastet_Functions.res) Monoid
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
-  - `src/Bastet_Functions.res` — `Monoid.power` (lines 18–39), `Foldable.Semigroup.surround_map` & `Foldable.Monoid.intercalate` (lines 176–216), `Traversable.Internal` (`State_Left`, `State_Right`, `Map_Accum`) & `Traversable.Scan` (`scan_left`, `scan_right`, lines 245–372)
+  - `src/Bastet_Functions.res` — `Monoid.power`, `Foldable.Semigroup.surround_map`, `Foldable.Monoid.intercalate` & `intercalate_map`, `Traversable.Internal` (`State_Left`, `State_Right`, `Map_Accum`) & `Traversable.Scan` (`scan_left`, `scan_right`)
   - `src/Bastet_Functions.res.mjs` — compiled JS for `Monoid.power` (lines 13–31), `Foldable` (lines 238–288), and `Traversable` (lines 345–470)
 - **Verification artifacts:**
   - `verification/functions-power-scan/monoid_power.smt2` — Z3 `AUFLIA` proof of strict descent (`1 <= (p/2|0) < p`), base cases (`p <= 1`), and even/odd inductive steps over all `2^32` signed 32-bit exponents and any lawful `MONOID`
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_Functions (src/Bastet_Functions.res) Monoid
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_Functions.res
+git diff 505c817 -- src/Bastet_Functions.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_Functions.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.
@@ -47,7 +47,7 @@ Every line is tagged `[PASS]` or `[FAIL]`:
 - **`[FAIL]` on `Z3: Monoid.power ...`**: Termination or an inductive correctness step broke. Inspect the printed Z3 counterexample and trace it against `src/Bastet_Functions.res.mjs`. This is a **real bug**.
 - **`[FAIL]` on `Real code: ...`**: `Monoid.power`, `scan_left`/`scan_right`, `intercalate`, or `surround_map` diverged from its exact specification on real inputs. This is a **real bug** in your change.
 
-At commit `93e5600`, `verify.mjs` exits with status `0` (`10 passed, 0 finding(s), 0 failure(s)`).
+At commit `505c817`, `verify.mjs` exits with status `0` (`12 passed, 0 finding(s), 0 failure(s)`).
 
 ## Step 4: Update the verification when changing `src/Bastet_Functions.res`
 
@@ -66,7 +66,7 @@ If your change intentionally modifies `Monoid.power`, `Traversable.Scan`, or `Fo
 - **Verified by real-code execution (`verify.mjs`):**
   - `Monoid.power` against linear repetition and the exponent-addition law on `String.Monoid` and `Int.Additive.Monoid` for `p in [-2^31, 1000]`.
   - `Traversable.Scan.scan_left` and `scan_right` against non-commutative prefix/suffix specs on `Bastet_Array.Traversable` and `Bastet_List.Traversable` for `n = 0..8`.
-  - `Foldable.Monoid.intercalate` and `Foldable.Semigroup.surround_map` for `n = 0..6`.
+  - `Foldable.Monoid.intercalate`, `intercalate_map`, and `Foldable.Semigroup.surround_map` for `n = 0..6`.
 - **Not covered:**
   - Unlawful `MONOID` instances (e.g., `Int.Multiplicative` under 32-bit overflow) or out-of-memory errors when `String.Monoid` power exceeds V8 max string length.
   - Other helpers in `Bastet_Functions.res` (`Apply.lift2..lift5`, `Monad.compose_kliesli`, `Foldable.Monad.fold_monad`).

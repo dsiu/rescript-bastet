@@ -76,6 +76,11 @@ const syncChecks = [
       /function Foldable_Fold_Map_Plus\(funarg\) \{\s*let D = Bastet_Default\.Fold_Map_Plus\(funarg\)\(\{\s*fold_left: fold_left,\s*fold_right: fold_right\s*\}\);\s*return \{\s*fold_map: D\.fold_map_default_right\s*\};\s*\}/,
   },
   {
+    name: "Model sync (List.Unfoldable.unfold uses tail-recursive loop and Stdlib_List.reverse(acc))",
+    pattern:
+      /function unfold\(f, init\) \{\s*let _acc = \/\* \[\] \*\/0;\s*let _seed = init;\s*while \(true\) \{[\s\S]*?return Stdlib_List\.reverse\(acc\);/,
+  },
+  {
     name: "Model sync (List.Traversable.traverse reverses xs and combines singleton, cons4 batches, and cons left-to-right)",
     pattern:
       /let cons = y => \(ys => \(\{\s*hd: y,\s*tl: ys\s*\}\)\);\s*let cons4 = a => \(b => \(c => \(d => \(ys => \(\{\s*hd: a,\s*tl: \{\s*hd: b,\s*tl: \{\s*hd: c,\s*tl: \{\s*hd: d,\s*tl: ys\s*\}\s*\}\s*\}\s*\}\)\)\)\)\);\s*let singleton = y => \(\{\s*hd: y,\s*tl: \/\* \[\] \*\/0\s*\}\);\s*let traverse = \(f, xs\) => \{\s*let match = Stdlib_List\.reverse\(xs\);\s*if \(match !== 0\) \{\s*let _acc = A\.map\(singleton, f\(match\.hd\)\);\s*let _ys = match\.tl;[\s\S]*?let fd = f\(d\);\s*let fc = f\(tl\.hd\);\s*let fb = f\(match\$1\.hd\);\s*let fa = f\(match\$2\.hd\);\s*let batch = A\.apply\(A\.apply\(A\.apply\(A\.map\(cons4, fa\), fb\), fc\), fd\);\s*_ys = match\$2\.tl;\s*_acc = A\.apply\(batch, acc\);[\s\S]*?_ys = tl;\s*_acc = A\.apply\(A\.map\(cons, f\(d\)\), acc\);[\s\S]*?return A\.pure\(\/\* \[\] \*\/0\);/,
@@ -212,6 +217,9 @@ const ListIntEq1 = { eq: ListIntEq.eq };
   const unfolded = fromList(
     Bastet_List.Unfoldable.unfold((n) => (n < 3 ? [n, n + 1] : undefined), 0)
   );
+  const largeUnfolded = fromList(
+    Bastet_List.Unfoldable.unfold((n) => (n < 50000 ? [n, n + 1] : undefined), 0)
+  );
   if (
     fl === "(((0,1),2),3)" &&
     fr === "(1,(2,(3,0)))" &&
@@ -221,11 +229,14 @@ const ListIntEq1 = { eq: ListIntEq.eq };
     fmpDict.shared === 1 &&
     fmpDict.k3 === 30 &&
     largeSum === 50000 &&
-    JSON.stringify(unfolded) === "[0,1,2]"
+    JSON.stringify(unfolded) === "[0,1,2]" &&
+    largeUnfolded.length === 50000 &&
+    largeUnfolded[0] === 0 &&
+    largeUnfolded[49999] === 49999
   ) {
-    pass("Real code: List Foldable (fold_left, fold_right, Fold_Map, Fold_Map_Plus, 50k stack safety) and Unfoldable preserve exact order");
+    pass("Real code: List Foldable (fold_left, fold_right, Fold_Map, Fold_Map_Plus, 50k stack safety) and Unfoldable (50k stack safety) preserve exact order");
   } else {
-    fail("Real code: List Foldable/Unfoldable mismatch", JSON.stringify({ fl, fr, fm, fmpList, fmpOpt, fmpDict, largeSum, unfolded }));
+    fail("Real code: List Foldable/Unfoldable mismatch", JSON.stringify({ fl, fr, fm, fmpList, fmpOpt, fmpDict, largeSum, unfolded, largeUnfoldedLen: largeUnfolded.length }));
   }
 }
 

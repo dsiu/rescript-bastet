@@ -11,7 +11,7 @@ description: "Formally verify Bastet_Int (src/Bastet_Int.res) algebraic laws —
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_Int.res` — `Additive` (`Magma` through `Abelian_Group`, lines 7–49), `Eq`/`Ord`/`Bounded` (lines 103–121), `Euclidean_Ring` (`degree`, `divide`, `modulo`, lines 151–164)
   - `src/Bastet_Int.res.mjs` — compiled JS for `append` (lines 9–11), `inverse` (lines 39–41), `Bounded` (lines 141–146), and `Euclidean_Ring` (`degree`, `divide`, `modulo`, lines 191–214)
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_Int (src/Bastet_Int.res) algebraic laws —
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_Int.res
+git diff 505c817 -- src/Bastet_Int.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_Int.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.

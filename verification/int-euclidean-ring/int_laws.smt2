@@ -1,7 +1,7 @@
 ; Formal verification of Bastet_Int (src/Bastet_Int.res -> src/Bastet_Int.res.mjs)
 ; over all 2^32 signed 32-bit integers using Z3 QF_NIA.
 ;
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Covered functions in src/Bastet_Int.res.mjs:
 ;   - Additive.Group: append(a, b) = (a + b) | 0, inverse(a) = (-1 * a) | 0, empty = 0
 ;   - Ord / Bounded: compare = unsafe_compare, bottom = -2147483648, top = 2147483647

@@ -1,6 +1,6 @@
 ; Formal verification of Bastet_Bool, Bastet_String, and Bastet_Result core
 ; (src/Bastet_Bool.res, src/Bastet_String.res, src/Bastet_Result.res)
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Logic: ALL (QF_SLIA + Bool)
 
 (set-logic ALL)

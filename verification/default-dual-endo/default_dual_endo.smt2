@@ -1,5 +1,5 @@
 ; Formal verification of Bastet_Default, Bastet_Dual, Bastet_Endo, and Bastet_Function
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Logic: ALL (QF_UFLIA + Seq Int)
 
 (set-logic ALL)

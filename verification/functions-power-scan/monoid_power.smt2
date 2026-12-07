@@ -2,7 +2,7 @@
 ; (src/Bastet_Functions.res -> src/Bastet_Functions.res.mjs)
 ; over all 2^32 signed 32-bit exponents and any lawful MONOID using Z3.
 ;
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Covered function in src/Bastet_Functions.res.mjs:
 ;   let go = p => {
 ;     if (p <= 0) return M.empty;

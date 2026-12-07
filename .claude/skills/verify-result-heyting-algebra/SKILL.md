@@ -11,7 +11,7 @@ description: "Formally verify Bastet_Result.Many_Valued_Logic (src/Bastet_Result
 
 ## Coverage and sync commit
 
-- **Sync commit:** `ef46cf8` (plus `fix/result-heyting-algebra`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_Result.res` — `Many_Valued_Logic` (`Quasireflexive_Eq`, `Quasireflexive_Ord`, `Join_Semilattice`, `Meet_Semilattice`, `Bounded_Distributive_Lattice`, `Heyting_Algebra`, `Involutive_Heyting_Algebra`, `Boolean_Algebra`, lines 168–316)
   - `src/Bastet_Result.res.mjs` — compiled JS for `Heyting_Algebra` (lines 890–990)
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_Result.Many_Valued_Logic (src/Bastet_Result
 Run:
 
 ```bash
-git diff ef46cf8 -- src/Bastet_Result.res
+git diff 505c817 -- src/Bastet_Result.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_Result.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.

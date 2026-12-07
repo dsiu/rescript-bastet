@@ -5,13 +5,13 @@ description: "Formally verify Bastet_List (src/Bastet_List.res) Alt/Plus, Eq, Fo
 
 # Verify `Bastet_List` Algebraic Laws
 
-**Property:** `Bastet_List` satisfies unbounded `Alt`/`Plus` associativity and identity, unbounded `Eq` equivalence, `Foldable` left/right fold ordering, `Traversable` left-to-right element and effect ordering (despite using `List.reduceReverse`), and `Functor`/`Applicative`/`Monad`/`Alternative` laws.
+**Property:** `Bastet_List` satisfies unbounded `Alt`/`Plus` associativity and identity, unbounded `Eq` equivalence, `Foldable` left/right fold and `Fold_Map_Plus` ordering, tail-recursive `Unfoldable.unfold` order and stack safety, `Traversable` left-to-right element and effect ordering (under `List.reverse` + `singleton`/`cons4`/`cons` batching), and `Functor`/`Applicative`/`Monad`/`Alternative` laws.
 
-**Harm if broken:** Swapping `reduceReverse` to `reduce`, flipping callback arguments in `fold_right`, or altering `<*>` operand order in `traverse` silently reverses output lists or non-commutative applicative effects (such as Writer logs or first-error `Result` traversal).
+**Harm if broken:** Flipping callback arguments in `fold_right`, breaking `Unfoldable.unfold` tail recursion/reversal, or altering `<*>` operand order in `traverse` silently reverses output lists, overflows the call stack, or scrambles non-commutative applicative effects (such as Writer logs or first-error `Result` traversal).
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_List.res` — `flat_map`, `Functor`, `Alt`, `Apply`, `Applicative`, `Monad`, `Plus`, `Alternative`, `Foldable`, `Unfoldable`, `Traversable`, `Eq` (lines 10–152)
   - `src/Bastet_List.res.mjs` — compiled JS
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_List (src/Bastet_List.res) Alt/Plus, Eq, Fo
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_List.res
+git diff 505c817 -- src/Bastet_List.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_List.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.
@@ -46,7 +46,7 @@ Every line is tagged `[PASS]` or `[FAIL]`:
 - **`[FAIL]` on `Model sync (...)`**: You changed `Alt`/`Plus`, `Foldable.fold_right`, `Traversable.traverse`, or `Eq` in `src/Bastet_List.res` without updating `list_laws.smt2` and `verify.mjs`. Update the SMT model and sync regexes to match the new compiled JS, then re-run.
 - **`[FAIL]` on `Z3: ...` or `Real code: ...`**: A proven algebraic or ordering invariant broke. Trace the counterexample against `src/Bastet_List.res.mjs`. This is a **real bug**.
 
-Baseline output on commit `93e5600`: `11 passed, 0 finding(s), 0 failure(s)` (exit status `0`).
+Baseline output on commit `505c817`: `14 passed, 0 finding(s), 0 failure(s)` (exit status `0`).
 
 ## Step 4: Update the verification when changing `src/Bastet_List.res`
 
@@ -61,9 +61,9 @@ Baseline output on commit `93e5600`: `11 passed, 0 finding(s), 0 failure(s)` (ex
   - `List.Alt` / `List.Plus` associativity and identity over unbounded `Seq Int`.
   - `List.Eq` equivalence relation over unbounded `Seq Int`.
   - `List.Foldable` left/right fold order duality on 3-element symbolic lists.
-  - `List.Traversable.traverse` left-to-right element & effect order under `reduceReverse`.
+  - `List.Traversable.traverse` left-to-right element & effect order under `List.reverse` + `singleton`/`cons4`/`cons`.
+  - `List.Foldable.Fold_Map_Plus` right-fold == left-fold equivalence over `List.Plus` and `Option.Plus`.
 - **Verified by real-code execution (`verify.mjs`):**
-  - `Functor`, `Applicative`, `Monad`, `Alternative`, `Foldable`, `Unfoldable`, and `Traversable` (over `Option.Applicative` and non-commutative `Tuple.Applicative(String.Monoid)`).
+  - `Functor`, `Applicative`, `Monad`, `Alternative`, `Foldable` (including 50k stack safety), `Unfoldable` (including 50k stack safety), and `Traversable` (over `Option.Applicative` and non-commutative `Tuple.Applicative(String.Monoid)`).
 - **Not covered:**
-  - Stack safety of `Unfoldable.unfold` (recursive, non-tail-recursive) on very large lists.
-  - `List.Show` formatting.
+  - `List.Show` formatting (delegates to `Functions.Foldable.Monoid.intercalate_map`, verified in `functions-power-scan`).

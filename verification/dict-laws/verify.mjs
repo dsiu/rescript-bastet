@@ -82,6 +82,11 @@ const syncChecks = [
     pattern:
       /function fold_right\(f, init, a\) \{\s*return Stdlib_Array\.reduceRight\(Object\.keys\(a\), init, \(acc, key\) => f\(a\[key\], acc\)\);\s*\}[\s\S]*?function Foldable_Fold_Map_Plus\(funarg\) \{\s*let D = Bastet_Default\.Fold_Map_Plus\(funarg\)\(\{\s*fold_left: fold_left,\s*fold_right: fold_right\s*\}\);\s*return \{\s*fold_map: D\.fold_map_default_right\s*\};\s*\}/,
   },
+  {
+    name: "Model sync (Traversable.traverse snapshots keys, folds rev_fxs via singleton/cons, and rebuilds dict with insert)",
+    pattern:
+      /let keys = Object\.keys\(a\);\s*let rev_fxs = Stdlib_Array\.reduce\(keys, \/\* \[\] \*\/0, \(acc, key\) => \(\{\s*hd: f\(a\[key\]\),\s*tl: acc\s*\}\)\);\s*if \(rev_fxs === 0\) \{\s*return A\.map\(\(\) => \(\{\}\), A\.pure\(\)\);\s*\}\s*let branches = Stdlib_List\.reduce\(rev_fxs\.tl, A\.map\(singleton, rev_fxs\.hd\), \(acc, fx\) => A\.apply\(A\.map\(cons, fx\), acc\)\);\s*return A\.map\(values => \{[\s\S]*?insert\(keys\[i\], ys\.hd, dict\);/,
+  },
 ];
 
 for (const check of syncChecks) {
@@ -132,6 +137,7 @@ const mustBeUnsat = [
   ["CHECK_2_PLUS_IDENTITY", "Z3: Plus left & right identity merge(empty, a) == a == merge(a, empty) for arbitrary key sets"],
   ["CHECK_3_ALT_DISTRIBUTIVITY", "Z3: Alt distributivity map(f, merge(a, b)) == merge(map(f, a), map(f, b)) for arbitrary key sets"],
   ["CHECK_4_PLUS_ANNIHILATION", "Z3: Plus annihilation map(f, empty) == empty for arbitrary key sets"],
+  ["CHECK_5_TRAVERSABLE_ORDER", "Z3: Traversable.traverse rev_fxs + singleton/cons preserves left-to-right value & effect order"],
 ];
 
 for (const [key, label] of mustBeUnsat) {
@@ -202,10 +208,21 @@ for (const [key, label] of mustBeUnsat) {
     branches.every((d, i) => dictEqual(d, expected[i])) &&
     new Set(branches).size === 4;
   const optOk = dictEqual(T_Opt.traverse((n) => n * 2, { a: 1, b: 2 }), { a: 2, b: 4 });
-  if (isolated && optOk) {
-    pass("Real code: Traversable(Array) produces 4 unaliased dict branches & Traversable(Option) matches");
+  const emptyBranches = T_Arr.traverse((n) => [n], {});
+  const emptyOk = emptyBranches.length === 1 && dictEqual(emptyBranches[0], {});
+  // Non-commutative Writer effect order check:
+  const WriterApp = {
+    map: (f, [log, x]) => [log, f(x)],
+    pure: (x) => ["", x],
+    apply: ([logF, f], [logX, x]) => [logF + logX, f(x)],
+  };
+  const T_Writer = Bastet_Dict.Traversable(WriterApp);
+  const [writerLog, writerDict] = T_Writer.traverse((n) => [`${n};`, n * 10], { a: 1, b: 2, c: 3 });
+  const writerOk = writerLog === "1;2;3;" && dictEqual(writerDict, { a: 10, b: 20, c: 30 });
+  if (isolated && optOk && emptyOk && writerOk) {
+    pass("Real code: Traversable(Array/Option/Writer) preserves branch isolation, empty dict, and left-to-right effect order");
   } else {
-    fail("Real code: Traversable(Array/Option) failed", JSON.stringify({ branches, isolated, optOk }));
+    fail("Real code: Traversable(Array/Option/Writer) failed", JSON.stringify({ branches, isolated, optOk, emptyOk, writerLog, writerOk }));
   }
 }
 

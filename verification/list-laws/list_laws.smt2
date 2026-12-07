@@ -1,5 +1,5 @@
 ; Formal verification of Bastet_List (src/Bastet_List.res)
-; Sync commit: 1c2a60a + PR #25 (List.Traversable)
+; Sync commit: 505c817
 ; Logic: QF_SLIA (Z3 Sequence theory + Linear Integer Arithmetic)
 ;
 ; Proves:
