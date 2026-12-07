@@ -23,12 +23,6 @@ module type IMPL = {
   let slice: (~start: int, ~end_: int, array<'a>) => array<'a>
 }
 
-module type IMPL_WITH_FLAT_MAP = {
-  include IMPL
-
-  let flat_map: (array<'a>, 'a => array<'b>) => array<'b>
-}
-
 module type ARRAY = {
   let zip_with: (('a, 'b) => 'c, array<'a>, array<'b>) => array<'c>
 
@@ -205,7 +199,58 @@ module type ARRAY = {
   }
 }
 
-module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
+module Make = (A: IMPL): ARRAY => {
+  @send external slice_range: (array<'a>, float, float) => array<'a> = "slice"
+
+  type flat_map_state<'b> =
+    | Collecting(float)
+    | Native(array<'b>)
+
+  let rec concat_chunks = chunks => {
+    let batch_size = 1024
+    let count = Array.length(chunks)
+    if count <= batch_size {
+      Array.concatMany([], chunks)
+    } else {
+      let batch_size_f = Int.toFloat(batch_size)
+      let count_f = Int.toFloat(count)
+      let batch_count = Math.ceil(count_f /. batch_size_f)->Float.toInt
+      let batches = Array.fromInitializer(~length=batch_count, i => {
+        let start = Int.toFloat(i) *. batch_size_f
+        let end = Math.min(count_f, start +. batch_size_f)
+        Array.concatMany([], slice_range(chunks, start, end))
+      })
+      concat_chunks(batches)
+    }
+  }
+
+  let flat_map = (xs, f) =>
+    if Array.length(xs) <= 2 {
+      Array.reduce(xs, [], (result, x) => Array.concat(result, f(x)))
+    } else {
+      let chunks = []
+      let state = Array.reduce(xs, Collecting(0.0), (state, x) =>
+        switch state {
+        | Native(result) => Native(Array.concat(result, f(x)))
+        | Collecting(length) =>
+          let chunk = Array.concat([], f(x))
+          let chunk_length = Array.length(chunk)
+          let length = length +. Int.toFloat(chunk_length)
+          if length > 4294967295.0 {
+            Native(Array.concat(concat_chunks(chunks), chunk))
+          } else {
+            if chunk_length != 0 {
+              Array.push(chunks, chunk)
+            }
+            Collecting(length)
+          }
+        }
+      )
+      switch state {
+      | Native(result) => result
+      | Collecting(_) => concat_chunks(chunks)
+      }
+    }
   let get_checked = (xs, i) => {
     if i < 0 || i >= Array.length(xs) {
       throw(Invalid_argument("index out of bounds"))
@@ -258,7 +303,7 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
   module Apply: APPLY with type t<'a> = array<'a> = {
     include Functor
 
-    let apply = (fn_array, a) => A.flat_map(fn_array, f => map(f, a))
+    let apply = (fn_array, a) => flat_map(fn_array, f => map(f, a))
   }
 
   module Applicative: APPLICATIVE with type t<'a> = array<'a> = {
@@ -270,7 +315,7 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
   module Monad: MONAD with type t<'a> = array<'a> = {
     include Applicative
 
-    let flat_map = A.flat_map
+    let flat_map = flat_map
   }
 
   module Foldable: FOLDABLE with type t<'a> = array<'a> = {
@@ -444,9 +489,3 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
     include Infix.Extend(Extend)
   }
 }
-
-module Make = (A: IMPL): ARRAY => MakeWithFlatMap({
-  include A
-
-  let flat_map = (xs, f) => A.fold_left((acc, x) => A.append(acc, f(x)), [], xs)
-})

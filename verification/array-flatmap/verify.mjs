@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Formal verification runner for Bastet_Array.concat_chunks and Bastet_Array.flat_map
-// (src/Bastet_Array.res:15-61, compiled to src/Bastet_Array.res.mjs:29-75).
+// Formal verification runner for Bastet_ArrayF.Make concat_chunks and flat_map
+// (src/Bastet_ArrayF.res, compiled to src/Bastet_ArrayF.res.mjs, exercised via Bastet_Array.Monad).
 //
 // Runs:
-//   1. Code-to-model sync check against src/Bastet_Array.res
+//   1. Code-to-model sync check against src/Bastet_ArrayF.res and src/Bastet_ArrayF.res.mjs
 //   2. Real-code differential oracle against src/Bastet_Array.res.mjs
 //   3. Z3 SMT-LIB2 bit-vector & IEEE-754 Float64 proofs over [0, 2^32 - 1]
 
@@ -14,10 +14,11 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "../..");
-const resPath = resolve(repoRoot, "src/Bastet_Array.res");
-const mjsPath = resolve(repoRoot, "src/Bastet_Array.res.mjs");
+const resPath = resolve(repoRoot, "src/Bastet_ArrayF.res");
+const mjsPath = resolve(repoRoot, "src/Bastet_ArrayF.res.mjs");
+const arrayMjsPath = resolve(repoRoot, "src/Bastet_Array.res.mjs");
 
-const { Monad } = await import(mjsPath);
+const { Monad } = await import(arrayMjsPath);
 
 const results = [];
 let hasFailure = false;
@@ -76,22 +77,22 @@ const mjsSource = readFileSync(mjsPath, "utf8");
 const syncChecks = [
   {
     label: "batch_size = 1024",
-    file: "src/Bastet_Array.res",
+    file: "src/Bastet_ArrayF.res",
     ok: /let\s+batch_size\s*=\s*1024\b/.test(resSource),
   },
   {
     label: "fast-path threshold Array.length(xs) <= 2",
-    file: "src/Bastet_Array.res",
+    file: "src/Bastet_ArrayF.res",
     ok: /Array\.length\(xs\)\s*<=\s*2\b/.test(resSource),
   },
   {
     label: "overflow threshold 4294967295.0",
-    file: "src/Bastet_Array.res",
+    file: "src/Bastet_ArrayF.res",
     ok: /length\s*>\s*4294967295\.0\b/.test(resSource),
   },
   {
     label: "concat_chunks compiled Float64 batching",
-    file: "src/Bastet_Array.res.mjs",
+    file: "src/Bastet_ArrayF.res.mjs",
     ok:
       /let\s+batch_count\s*=\s*Math\.ceil\(count\s*\/\s*1024\)\s*\|\s*0;/.test(mjsSource) &&
       /let\s+start\s*=\s*i\s*\*\s*1024;/.test(mjsSource) &&

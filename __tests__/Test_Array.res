@@ -193,6 +193,27 @@ describe("Array flattening", () => {
       ...
     )
   })
+
+  it("shares batched flat_map across custom ArrayF.Make subclasses", () => {
+    module CustomArray = ArrayF.Make({
+      let length = Stdlib_Array.length
+      let make = (length, init) => Stdlib_Array.make(~length, init)
+      let append = Stdlib_Array.concat
+      let map = (fn, array) => Stdlib_Array.map(array, fn)
+      let mapi = (fn, array) => Stdlib_Array.mapWithIndex(array, fn)
+      let fold_left = (fn, init, xs) => Stdlib_Array.reduce(xs, init, fn)
+      let every = (predicate, array) => Stdlib_Array.every(array, predicate)
+      let slice = (~start, ~end_, array) => Stdlib_Array.slice(array, ~start, ~end=end_)
+    })
+    let inputs = Stdlib_Array.fromInitializer(~length=2049, i => i)
+    let reused = [0]
+    let actual = CustomArray.Monad.flat_map(inputs, i => {
+      Stdlib_Array.set(reused, 0, i)
+      reused
+    })
+    let applied = CustomArray.Apply.apply([x => x + 1, x => x * 10], [2, 3])
+    to_be((inputs, [3, 4, 20, 30]), expect((actual, applied)), ...)
+  })
 })
 
 describe("Array.Functor.map", () => {

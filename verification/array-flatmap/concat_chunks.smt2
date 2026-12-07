@@ -1,5 +1,5 @@
-; Formal bit-vector model of Bastet_Array.concat_chunks (src/Bastet_Array.res:15-35)
-; and its compiled JavaScript (src/Bastet_Array.res.mjs:28-43).
+; Formal bit-vector model of Bastet_ArrayF.Make concat_chunks (src/Bastet_ArrayF.res)
+; and its compiled JavaScript (src/Bastet_ArrayF.res.mjs).
 ;
 ; Compiled JS under verification:
 ;   let count = chunks.length;                              // uint32 in [0, 2^32 - 1]

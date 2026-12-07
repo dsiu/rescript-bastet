@@ -1,18 +1,21 @@
-; Formal IEEE-754 Float64 + bit-vector model of Bastet_Array.flat_map length
-; accumulation and overflow guard (src/Bastet_Array.res:45-53,
-; src/Bastet_Array.res.mjs:60-67).
+; Formal IEEE-754 Float64 + bit-vector model of Bastet_ArrayF.Make flat_map length
+; accumulation and overflow guard (src/Bastet_ArrayF.res,
+; src/Bastet_ArrayF.res.mjs).
 ;
 ; Compiled JS under verification:
 ;   let chunk_length = chunk.length;        // uint32 in [0, 2^32 - 1]
 ;   let length$1 = length + chunk_length;   // IEEE-754 Float64 addition
 ;   if (length$1 > 4294967295.0) {
-;     native_result.contents = concat_chunks(chunks).concat(chunk);
-;   } else if (chunk_length !== 0) {
-;     chunks.push(chunk);
+;     return { TAG: "Native", _0: concat_chunks(chunks).concat(chunk) };
+;   } else {
+;     if (chunk_length !== 0) {
+;       chunks.push(chunk);
+;     }
+;     return { TAG: "Collecting", _0: length$1 };
 ;   }
 ;
 ; Inductive invariant:
-;   Before native_result becomes Some, `length` is an exact IEEE-754 Float64
+;   While in Collecting(length), `length` is an exact IEEE-754 Float64
 ;   integer in [0, 4294967295] equal to the mathematical sum of all prior
 ;   chunk lengths.
 ;
