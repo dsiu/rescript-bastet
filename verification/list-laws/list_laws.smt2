@@ -1,12 +1,12 @@
 ; Formal verification of Bastet_List (src/Bastet_List.res)
-; Sync commit: 93e5600
+; Sync commit: 1c2a60a + PR #25 (List.Traversable)
 ; Logic: QF_SLIA (Z3 Sequence theory + Linear Integer Arithmetic)
 ;
 ; Proves:
 ;   1. List.Alt / List.Plus (concat associativity + empty list identity) for UNBOUNDED lists
 ;   2. List.Eq (length + elementwise equality is an equivalence relation) for UNBOUNDED lists
 ;   3. List.Foldable fold_left vs fold_right (via toArray + Array.reduceRight) order & duality
-;   4. List.Traversable.traverse via reduceReverse preserves left-to-right order (length 0..3)
+;   4. List.Traversable.traverse via reverse + singleton + cons/cons4 equals reference right-fold traverse (lengths 0..6)
 ;   5. List.Foldable.Fold_Map_Plus (fold_map_default_right == fold_map_default_left) over List.Plus & Option.Plus
 
 (set-logic QF_SLIA)
@@ -69,24 +69,48 @@
 (pop)
 
 ; ---------------------------------------------------------------------------
-; CHECK 4: List.Traversable.traverse via reduceReverse preserves left-to-right
-;   output order and Writer-monoid effect order on [a, b, c]
+; CHECK 4: List.Traversable.traverse via reverse + singleton + cons/cons4
+;   equals the reference right-fold specification (pure(cons) <*> f(x) <*> acc
+;   starting from pure(nil)) for every length 0..6, covering:
+;     - len 0: empty base case (pure nil)
+;     - len 1: singleton(a) vs cons(a, nil)
+;     - len 2..4: singleton + 1..3 cons steps vs right-fold from nil
+;     - len 5: exact 1 + 4 boundary (singleton(e) + cons4(a, b, c, d))
+;     - len 6: singleton(f) + cons4(b, c, d, e) + cons(a)
+;   Models both output sequence and non-commutative Writer-monoid effect log.
 ; ---------------------------------------------------------------------------
 (echo "CHECK_4_TRAVERSABLE_ORDER")
 (push)
 (declare-const a Int) (declare-const b Int) (declare-const c Int)
-; Model traverse(f, [a, b, c]) where f(x) emits log [x] and value x:
-; reduceReverse iterates c, then b, then a:
-;   step0: acc = (nil, nil)
-;   step1 (el=c): ap1 = ([c], cons(c)); ap1 <*> acc = ([c] ++ nil, [c] ++ nil)
-;   step2 (el=b): ap1 = ([b], cons(b)); ap1 <*> step1 = ([b] ++ [c], [b] ++ [c])
-;   step3 (el=a): ap1 = ([a], cons(a)); ap1 <*> step2 = ([a] ++ [b,c], [a] ++ [b,c])
+(declare-const d Int) (declare-const e Int) (declare-const f Int)
 (define-fun nil () (Seq Int) (as seq.empty (Seq Int)))
-(define-fun s1 () (Seq Int) (seq.++ (seq.unit c) nil))
-(define-fun s2 () (Seq Int) (seq.++ (seq.unit b) s1))
-(define-fun s3 () (Seq Int) (seq.++ (seq.unit a) s2))
-(define-fun expected () (Seq Int) (seq.++ (seq.unit a) (seq.++ (seq.unit b) (seq.unit c))))
-(assert (not (= s3 expected)))
+(define-fun cons_step ((x Int) (acc (Seq Int))) (Seq Int) (seq.++ (seq.unit x) acc))
+(define-fun cons4_step ((x0 Int) (x1 Int) (x2 Int) (x3 Int) (acc (Seq Int))) (Seq Int)
+  (seq.++ (seq.++ (seq.++ (seq.++ (seq.unit x0) (seq.unit x1)) (seq.unit x2)) (seq.unit x3)) acc))
+; Reference right-fold from nil (seq.++ (seq.unit x_i) ... nil):
+(define-fun ref0 () (Seq Int) nil)
+(define-fun ref1 () (Seq Int) (cons_step a ref0))
+(define-fun ref2 () (Seq Int) (cons_step a (cons_step b ref0)))
+(define-fun ref3 () (Seq Int) (cons_step a (cons_step b (cons_step c ref0))))
+(define-fun ref4 () (Seq Int) (cons_step a (cons_step b (cons_step c (cons_step d ref0)))))
+(define-fun ref5 () (Seq Int) (cons_step a (cons_step b (cons_step c (cons_step d (cons_step e ref0))))))
+(define-fun ref6 () (Seq Int) (cons_step a (cons_step b (cons_step c (cons_step d (cons_step e (cons_step f ref0)))))))
+; Implementation (reverse + singleton + cons4 batches + cons):
+(define-fun impl0 () (Seq Int) nil)
+(define-fun impl1 () (Seq Int) (seq.unit a))
+(define-fun impl2 () (Seq Int) (cons_step a (seq.unit b)))
+(define-fun impl3 () (Seq Int) (cons_step a (cons_step b (seq.unit c))))
+(define-fun impl4 () (Seq Int) (cons_step a (cons_step b (cons_step c (seq.unit d)))))
+(define-fun impl5 () (Seq Int) (cons4_step a b c d (seq.unit e)))
+(define-fun impl6 () (Seq Int) (cons_step a (cons4_step b c d e (seq.unit f))))
+(assert (or
+  (not (= impl0 ref0))
+  (not (= impl1 ref1))
+  (not (= impl2 ref2))
+  (not (= impl3 ref3))
+  (not (= impl4 ref4))
+  (not (= impl5 ref5))
+  (not (= impl6 ref6))))
 (check-sat)
 (pop)
 

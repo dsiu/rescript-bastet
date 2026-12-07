@@ -122,17 +122,27 @@ module Traversable: TRAVERSABLE_F = (A: APPLICATIVE) => {
 
   include (Foldable: FOLDABLE with type t<'a> := t<'a>)
 
-  module I = Bastet_Infix.Apply(A)
+  let cons = y => ys => list{y, ...ys}
+  let cons4 = a => b => c => d => ys => list{a, b, c, d, ...ys}
+  let singleton = y => list{y}
 
   let traverse = (f, xs: t<'a>) => {
-    open I
-
-    List.reduceReverse(xs, A.pure(list{}), (x, acc) => {
-      let ff = y => ys => list{y, ...ys}
-      let ap = A.pure(ff)
-      let ap1 = \"<*>"(ap, f(acc))
-      \"<*>"(ap1, x)
-    })
+    let rec go = (acc, ys) =>
+      switch ys {
+      | list{d, c, b, a, ...tl} =>
+        let fd = f(d)
+        let fc = f(c)
+        let fb = f(b)
+        let fa = f(a)
+        let batch = A.apply(A.apply(A.apply(A.map(cons4, fa), fb), fc), fd)
+        go(A.apply(batch, acc), tl)
+      | list{x, ...tl} => go(A.apply(A.map(cons, f(x)), acc), tl)
+      | list{} => acc
+      }
+    switch List.reverse(xs) {
+    | list{} => A.pure(list{})
+    | list{last, ...rest} => go(A.map(singleton, f(last)), rest)
+    }
   }
 
   module D = Bastet_Default.Sequence({
