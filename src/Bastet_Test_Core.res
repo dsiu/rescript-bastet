@@ -275,22 +275,14 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
     M: Interface.MEDIAL_MAGMA,
     A: ARBITRARY with type t := M.t and type arbitrary<'a> := Q.arbitrary<'a>,
   ) => {
-    module V = Verify.Medial_Magma(M)
-
-    let suite = name =>
-      T.suite(
-        name ++ ".Medial_Magma",
-        list{
-          Q.property4(
-            ~name="should satisfy bicommutativity",
-            A.make,
-            A.make,
-            A.make,
-            A.make,
-            V.bicommutativity,
-          ),
-        },
-      )
+    include Compare.Medial_Magma(
+      M,
+      {
+        type t = M.t
+        let eq = \"=="
+      },
+      A,
+    )
   }
 
   module Semigroup = (
@@ -318,15 +310,14 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
     QG: Interface.QUASIGROUP,
     A: ARBITRARY with type t := QG.t and type arbitrary<'a> := Q.arbitrary<'a>,
   ) => {
-    module V = Verify.Quasigroup(QG)
-
-    let suite = name =>
-      T.suite(
-        name ++ ".Quasigroup",
-        list{
-          Q.property3(~name="should satisfy cancellation", A.make, A.make, A.make, V.cancellative),
-        },
-      )
+    include Compare.Quasigroup(
+      QG,
+      {
+        type t = QG.t
+        let eq = \"=="
+      },
+      A,
+    )
   }
 
   module Loop = (
@@ -818,43 +809,14 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
     S: Interface.SEMIRING,
     A: ARBITRARY with type t := S.t and type arbitrary<'a> := Q.arbitrary<'a>,
   ) => {
-    module V = Verify.Semiring(S)
-
-    let suite = name =>
-      T.suite(
-        name ++ ".Semiring",
-        list{
-          Q.property3(
-            ~name="should satisfy additive associativity",
-            A.make,
-            A.make,
-            A.make,
-            V.additive_associativity,
-          ),
-          Q.property(~name="should satisfy additive identity", A.make, V.additive_identity),
-          Q.property2(~name="should satisfy commutativity", A.make, A.make, V.commutativity),
-          Q.property3(
-            ~name="should satisfy multiplicative associativity",
-            A.make,
-            A.make,
-            A.make,
-            V.multiplicative_associativity,
-          ),
-          Q.property(
-            ~name="should satisfy multiplicative identity",
-            A.make,
-            V.multiplicative_identity,
-          ),
-          Q.property(~name="should satisfy zero absorption", A.make, V.zero_absorption),
-          Q.property3(
-            ~name="should satisfy distributivity",
-            A.make,
-            A.make,
-            A.make,
-            V.distributivity,
-          ),
-        },
-      )
+    include Compare.Semiring(
+      S,
+      {
+        type t = S.t
+        let eq = \"=="
+      },
+      A,
+    )
   }
 
   module Ring = (
@@ -894,53 +856,28 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
     D: Interface.DIVISION_RING,
     A: ARBITRARY with type t := D.t and type arbitrary<'a> := Q.arbitrary<'a>,
   ) => {
-    module V = Verify.Division_Ring(D)
-
-    let suite = name =>
-      T.suite(
-        name ++ ".Division_Ring",
-        list{
-          T.test("should be a non-zero ring (zero is not one)", () =>
-            T.check(T.bool, V.non_zero_ring, true)
-          ),
-          Q.property(
-            ~name="should satisfy multiplicative inverse",
-            A.make,
-            V.multiplicative_inverse,
-          ),
-        },
-      )
+    include Compare.Division_Ring(
+      D,
+      {
+        type t = D.t
+        let eq = \"=="
+      },
+      A,
+    )
   }
 
   module Euclidean_Ring = (
     E: Interface.EUCLIDEAN_RING,
     A: ARBITRARY with type t := E.t and type arbitrary<'a> := Q.arbitrary<'a>,
   ) => {
-    module V = Verify.Euclidean_Ring(E)
-
-    let suite = name =>
-      T.suite(
-        name ++ ".Euclidean_Ring",
-        list{
-          T.test("should be a non-zero ring (zero is not one)", () =>
-            T.check(T.bool, V.non_zero_ring, true)
-          ),
-          Q.property2(~name="should satisfy integral domain", A.make, A.make, V.integral_domain),
-          Q.property(~name="should satisfy non negative degree", A.make, V.non_negative_degree),
-          Q.property2(
-            ~name="should satisfy the properties for remainder",
-            A.make,
-            A.make,
-            V.remainder,
-          ),
-          Q.property2(
-            ~name="should satisfy submultiplicative",
-            A.make,
-            A.make,
-            V.submultiplicative,
-          ),
-        },
-      )
+    include Compare.Euclidean_Ring(
+      E,
+      {
+        type t = E.t
+        let eq = \"=="
+      },
+      A,
+    )
   }
 
   module Field = (
