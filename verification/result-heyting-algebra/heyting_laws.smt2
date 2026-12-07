@@ -3,7 +3,7 @@
 ; using Z3 QF_LIA over arbitrary finite chain sub-algebras (n_ok >= 0, n_err >= 0)
 ; and nested H8 = Heyting_Algebra(H4, H4).
 ;
-; Sync commit: ef46cf8 (plus fix/result-heyting-algebra)
+; Sync commit: 505c817
 ; Representation of Result<Ok, Error>:
 ;   tag in {0 (Error), 1 (Ok)}
 ;   val in [0, n_ok] when tag = 1 (0 = Ok.bottom, n_ok = Ok.top)

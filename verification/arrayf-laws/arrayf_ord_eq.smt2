@@ -2,7 +2,7 @@
 ; (src/Bastet_ArrayF.res -> src/Bastet_ArrayF.res.mjs)
 ; over arbitrary (unbounded) non-negative array lengths using Z3 AUFLIA.
 ;
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Covered functions in src/Bastet_ArrayF.res.mjs:
 ;   - Eq(E).eq(xs, ys): length(xs) === length(ys) && loop i = 0.0 .. length checking E.eq(xs[i], ys[i])
 ;   - Ord(O).compare(xs, ys): length(xs) < length(ys) => "less_than",

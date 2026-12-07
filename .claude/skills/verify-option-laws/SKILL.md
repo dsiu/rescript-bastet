@@ -11,7 +11,7 @@ description: "Formally verify Bastet_Option (src/Bastet_Option.res) Ord/Eq, Mono
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_Option.res` — `Functor`, `Apply`, `Applicative`, `Monad`, `Magma`, `Semigroup`, `Monoid`, `Alt`, `Plus`, `Alternative`, `Foldable`, `Traversable`, `Eq`, `Ord`
   - `src/Bastet_Option.res.mjs` — compiled JS
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_Option (src/Bastet_Option.res) Ord/Eq, Mono
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_Option.res
+git diff 505c817 -- src/Bastet_Option.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_Option.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.

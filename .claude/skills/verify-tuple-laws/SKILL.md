@@ -11,7 +11,7 @@ description: "Formally verify Bastet_Tuple (src/Bastet_Tuple.res) Writer Monad, 
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_Tuple.res` — `Magma`, `Semigroup`, `Monoid`, `Functor`, `Apply`, `Applicative`, `Monad`, `Foldable`, `Traversable`, `Eq`, `Semigroupoid`, `Bifunctor`, `Biapply`, `Biapplicative`, `Bifoldable`, `Bitraversable` (lines 37–197)
   - `src/Bastet_Tuple.res.mjs` — compiled JS
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_Tuple (src/Bastet_Tuple.res) Writer Monad, 
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_Tuple.res
+git diff 505c817 -- src/Bastet_Tuple.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_Tuple.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.
@@ -46,7 +46,7 @@ Every line is tagged `[PASS]` or `[FAIL]`:
 - **`[FAIL]` on `Model sync (...)`**: You changed `Monad.flat_map`, `Semigroupoid.compose`, or `Bifoldable` in `src/Bastet_Tuple.res` without updating `tuple_laws.smt2` and `verify.mjs`. Update the SMT model and sync regexes to match the new compiled JS, then re-run.
 - **`[FAIL]` on `Z3: ...` or `Real code: ...`**: A proven algebraic law broke. Trace the counterexample against `src/Bastet_Tuple.res.mjs`. This is a **real bug**.
 
-Baseline output on commit `93e5600`: `9 passed, 0 finding(s), 0 failure(s)` (exit status `0`).
+Baseline output on commit `505c817`: `9 passed, 0 finding(s), 0 failure(s)` (exit status `0`).
 
 ## Step 4: Update the verification when changing `src/Bastet_Tuple.res`
 

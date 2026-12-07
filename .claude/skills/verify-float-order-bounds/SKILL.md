@@ -11,7 +11,7 @@ description: "Formally verify Bastet_Float (src/Bastet_Float.res) Eq, Ord, Bound
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_Float.res` — `approximately_equal` (lines 8–9), `Eq` (lines 125–129), `Ord` (lines 131–140), `Bounded` (lines 142–148)
   - `src/Bastet_Float.res.mjs` — compiled JS for `approximately_equal` (lines 6–16), `Eq`/`Ord`/`Bounded` (lines 162–200)
@@ -24,7 +24,7 @@ description: "Formally verify Bastet_Float (src/Bastet_Float.res) Eq, Ord, Bound
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_Float.res
+git diff 505c817 -- src/Bastet_Float.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to `src/Bastet_Float.res`, this check does not need to be re-run. If it is non-empty, proceed to Step 2.

@@ -11,7 +11,7 @@ description: "Formally verify Bastet_Default, Bastet_Dual, Bastet_Endo, and Bast
 
 ## Coverage and sync commit
 
-- **Sync commit:** `93e5600` (`perf(array): compare Array.Ord elements directly (#11)`)
+- **Sync commit:** `505c817` (`docs(agents): add FP style, hierarchy, parity, and verification rules (#32)`)
 - **Covered code:**
   - `src/Bastet_Default.res` — `Fold_Map`, `Fold_Map_Any`, `Fold_Map_Plus`, `Fold`, `Sequence`, `Traverse`
   - `src/Bastet_Dual.res` — `Magma`, `Semigroup`, `Monoid`, `Magma_Any`, `Semigroup_Any`, `Monoid_Any`
@@ -26,7 +26,7 @@ description: "Formally verify Bastet_Default, Bastet_Dual, Bastet_Endo, and Bast
 Run:
 
 ```bash
-git diff 93e5600 -- src/Bastet_Default.res src/Bastet_Dual.res src/Bastet_Endo.res src/Bastet_Function.res
+git diff 505c817 -- src/Bastet_Default.res src/Bastet_Dual.res src/Bastet_Endo.res src/Bastet_Function.res
 ```
 
 If that diff is empty and your working tree has no unstaged edits to those files, this check does not need to be re-run. If it is non-empty, proceed to Step 2.
@@ -48,7 +48,7 @@ Every line is tagged `[PASS]` or `[FAIL]`:
 - **`[FAIL]` on `Model sync (...)`**: One of the four covered modules changed without updating `default_dual_endo.smt2` and `verify.mjs`. Update the SMT model and sync regexes to match the new compiled JS, then re-run.
 - **`[FAIL]` on `Z3: ...` or `Real code: ...`**: A proven fold-duality, monoid, or composition invariant broke. Trace the counterexample against the compiled `.res.mjs`. This is a **real bug**.
 
-Baseline output on commit `93e5600`: `11 passed, 0 finding(s), 0 failure(s)` (exit status `0`).
+Baseline output on commit `505c817`: `12 passed, 0 finding(s), 0 failure(s)` (exit status `0`).
 
 ## Step 4: Update the verification when changing covered files
 
@@ -63,7 +63,7 @@ Baseline output on commit `93e5600`: `11 passed, 0 finding(s), 0 failure(s)` (ex
   - `Dual.Monoid` associativity, identity, and involution over unbounded non-commutative `Seq Int`.
   - `Endo.Monoid` & `Function.Category`/`Profunctor`/`Contravariant` composition laws for arbitrary uninterpreted `Int -> Int` functions.
   - `Default.Fold.fold_left_default` and `fold_right_default` equivalence to direct folds for arbitrary uninterpreted binary `step: (Int, Int) -> Int` on 3-element sequences.
-  - `Default.Fold_Map` left/right equivalence over non-commutative `Seq Int`.
+  - `Default.Fold_Map` and `Default.Fold_Map_Plus` left/right equivalence over non-commutative `Seq Int` and left-biased `Option.Plus`.
 - **Verified by real-code execution (`verify.mjs`):**
   - `Default.Fold`, `Default.Fold_Map`, `Default.Sequence`, `Default.Traverse`, `Dual.Monoid`, `Endo.Monoid`, and `Function.Profunctor` on non-commutative `String` operations.
 - **Not covered:**

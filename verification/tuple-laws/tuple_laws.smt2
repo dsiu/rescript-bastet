@@ -1,5 +1,5 @@
 ; Formal verification of Bastet_Tuple (src/Bastet_Tuple.res)
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Logic: QF_SLIA
 ;
 ; Uses (Seq Int) with seq.++ / seq.empty as a genuinely non-commutative Monoid

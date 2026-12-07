@@ -1,7 +1,7 @@
 ; Formal verification of Bastet_Float (src/Bastet_Float.res -> src/Bastet_Float.res.mjs)
 ; over all 2^64 IEEE-754 Float64 bit patterns using Z3 QF_FP.
 ;
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Covered functions in src/Bastet_Float.res.mjs:
 ;   - approximately_equal(tolerance, a, b) = tolerance >= 0.0 && (a === b || Math.abs(a - b) <= tolerance)
 ;   - Eq.eq(a, b) = a === b || (Number.isNaN(a) && Number.isNaN(b))

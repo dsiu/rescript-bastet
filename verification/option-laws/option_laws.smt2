@@ -1,5 +1,5 @@
 ; Formal verification of Bastet_Option (src/Bastet_Option.res)
-; Sync commit: 93e5600
+; Sync commit: 505c817
 ; Logic: QF_LIA
 ;
 ; Models option<Int> as (tag, val) with tag in {0 (None), 1 (Some)}.
