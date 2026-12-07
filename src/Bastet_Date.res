@@ -18,8 +18,14 @@ module Monoid: MONOID with type t = Date.t = {
   let empty = Date.fromTime(0.0)
 }
 
-module Ord: ORD with type t = Date.t = {
+module Eq: EQ with type t = Date.t = {
   type t = Date.t
+
+  let eq = (a, b) => Bastet_Float.Eq.eq(Date.getTime(a), Date.getTime(b))
+}
+
+module Ord: ORD with type t = Date.t = {
+  include Eq
 
   let compare = (a, b) => {
     let left = Date.getTime(a)
@@ -31,13 +37,6 @@ module Ord: ORD with type t = Date.t = {
     | (false, false) => Bastet_Float.Ord.compare(left, right)
     }
   }
-
-  let eq = (a, b) => compare(a, b) == #equal_to
-}
-
-module Eq: EQ with type t = Date.t = {
-  type t = Date.t
-  let eq = Ord.eq
 }
 
 module Infix = {
