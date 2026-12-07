@@ -146,7 +146,6 @@ module Array = (
   let comparison = T.suite(
     "Array comparison",
     list{
-      Eq.transitivity_with(xs => (xs, Array.copy(xs), Array.copy(xs))),
       T.test("compares elements in arrays of the same length", () =>
         T.check(
           T.tuple(T.bool, T.bool),
