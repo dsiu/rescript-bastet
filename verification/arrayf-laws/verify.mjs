@@ -9,7 +9,9 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as Bastet_Array from "../../src/Bastet_Array.res.mjs";
+import * as Bastet_Dict from "../../src/Bastet_Dict.res.mjs";
 import * as Bastet_Int from "../../src/Bastet_Int.res.mjs";
+import * as Bastet_List from "../../src/Bastet_List.res.mjs";
 import * as Bastet_Option from "../../src/Bastet_Option.res.mjs";
 import * as Bastet_Result from "../../src/Bastet_Result.res.mjs";
 
@@ -67,6 +69,11 @@ const syncChecks = [
     name: "Model sync (Traversable.traverse uses Stdlib_Array.reduceRight with deferred pending + finish)",
     pattern:
       /let pending = Stdlib_Array\.reduceRight\(xs, undefined, \(pending, x\) => \{[\s\S]*?if \(pending !== undefined\) \{\s*return apply2\(finish, pending\[0\], pending\[1\]\);\s*\} else \{\s*return A\.pure\(\[\]\);\s*\}/,
+  },
+  {
+    name: "Model sync (Foldable.Fold_Map_Plus delegates to Default.Fold_Map_Plus.fold_map_default_right)",
+    pattern:
+      /let Foldable_Fold_Map_Plus = funarg => \{\s*let D = Bastet_Default\.Fold_Map_Plus\(funarg\)\(\{\s*fold_left: fold_left,\s*fold_right: fold_right\s*\}\);\s*return \{\s*fold_map: D\.fold_map_default_right\s*\};\s*\};/,
   },
 ];
 
@@ -344,6 +351,44 @@ function makeFreeApplicative() {
 
   if (ok) {
     pass("Real code: Traversable Identity (dense), Composition (Array o Option), Naturality, and Result error-order laws");
+  }
+}
+
+// Foldable.Fold_Map_Plus across List.Plus, Option.Plus, Dict.Plus, and sparse arrays
+{
+  const toList = (arr) => {
+    let acc = 0;
+    for (let i = arr.length - 1; i >= 0; i -= 1) acc = { hd: arr[i], tl: acc };
+    return acc;
+  };
+  const fromList = (xs) => {
+    const out = [];
+    for (let cur = xs; cur !== 0; cur = cur.tl) out.push(cur.hd);
+    return out;
+  };
+  const FList = Bastet_Array.Foldable.Fold_Map_Plus(Bastet_List.Plus);
+  const FOpt = Bastet_Array.Foldable.Fold_Map_Plus(Bastet_Option.Plus);
+  const FDict = Bastet_Array.Foldable.Fold_Map_Plus(Bastet_Dict.Plus);
+
+  const sparse = [1, , 3];
+  const listOut = fromList(FList.fold_map((x) => toList([x, x * 10]), [1, 2, 3]));
+  const sparseOut = fromList(FList.fold_map((x) => toList([x, x + 10]), sparse));
+  const optOut = FOpt.fold_map((x) => (x % 2 === 0 ? x : undefined), [1, 4, 6]);
+  const dictOut = FDict.fold_map((x) => ({ shared: x, [`k${x}`]: x * 10 }), [1, 2, 3]);
+
+  if (
+    JSON.stringify(listOut) === "[1,10,2,20,3,30]" &&
+    JSON.stringify(sparseOut) === "[1,11,3,13]" &&
+    optOut === 4 &&
+    dictOut.shared === 1 &&
+    dictOut.k3 === 30
+  ) {
+    pass("Real code: Array.Foldable.Fold_Map_Plus preserves order, sparse hole skipping, and left-bias");
+  } else {
+    fail(
+      "Real code: Array.Foldable.Fold_Map_Plus mismatch",
+      JSON.stringify({ listOut, sparseOut, optOut, dictOut })
+    );
   }
 }
 

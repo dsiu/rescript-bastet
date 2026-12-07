@@ -86,7 +86,9 @@ module Foldable: FOLDABLE with type t<'a> = dict<'a> = {
   let fold_left = fold_left
 
   and fold_right: (('b, 'a) => 'a, 'a, t<'b>) => 'a = (f, init, a) =>
-    Array.reduceRight(Dict.valuesToArray(a), init, (x, y) => f(y, x))
+    a
+    ->Dict.keysToArray
+    ->Array.reduceRight(init, (acc, key) => f(Dict.getUnsafe(a, key), acc))
 
   module Fold_Map = (M: MONOID) => {
     module D = Default.Fold_Map(
@@ -124,7 +126,7 @@ module Foldable: FOLDABLE with type t<'a> = dict<'a> = {
       },
     )
 
-    let fold_map = D.fold_map_default_left
+    let fold_map = D.fold_map_default_right
   }
 }
 

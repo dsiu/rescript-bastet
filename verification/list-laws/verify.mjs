@@ -11,6 +11,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as Bastet_List from "../../src/Bastet_List.res.mjs";
+import * as Bastet_Dict from "../../src/Bastet_Dict.res.mjs";
 import * as Bastet_Int from "../../src/Bastet_Int.res.mjs";
 import * as Bastet_Option from "../../src/Bastet_Option.res.mjs";
 import * as Bastet_String from "../../src/Bastet_String.res.mjs";
@@ -65,8 +66,14 @@ const syncChecks = [
     pattern: /let alt = Stdlib_List\.concat;[\s\S]*?empty: \/\* \[\] \*\/0/,
   },
   {
-    name: "Model sync (List.Foldable.fold_right uses reduceReverse with flipped args)",
-    pattern: /function fold_right\(f, init, xs\) \{\s*return Stdlib_List\.reduceReverse\(xs, init, \(a, b\) => f\(b, a\)\);\s*\}/,
+    name: "Model sync (List.Foldable.fold_right uses Stdlib_List.toArray and descending tail loop)",
+    pattern:
+      /function fold_right\(f, init, xs\) \{\s*let arr = Stdlib_List\.toArray\(xs\);\s*let _i = arr\.length - 1 \| 0;\s*let _acc = init;\s*while \(true\) \{\s*let acc = _acc;\s*let i = _i;\s*if \(i < 0\) \{\s*return acc;\s*\}\s*_acc = f\(arr\[i\], acc\);\s*_i = i - 1 \| 0;\s*continue;\s*\};?\s*\}/,
+  },
+  {
+    name: "Model sync (List.Foldable.Fold_Map_Plus delegates to Default.Fold_Map_Plus.fold_map_default_right)",
+    pattern:
+      /function Foldable_Fold_Map_Plus\(funarg\) \{\s*let D = Bastet_Default\.Fold_Map_Plus\(funarg\)\(\{\s*fold_left: fold_left,\s*fold_right: fold_right\s*\}\);\s*return \{\s*fold_map: D\.fold_map_default_right\s*\};\s*\}/,
   },
   {
     name: "Model sync (List.Traversable.traverse uses reduceReverse applying f(acc) before x)",
@@ -128,6 +135,7 @@ for (const [key, label] of [
   ["CHECK_2_EQ_UNBOUNDED", "Z3: List.Eq equivalence relation (unbounded)"],
   ["CHECK_3_FOLDABLE_ORDER", "Z3: List.Foldable fold_left/fold_right order duality (non-commutative)"],
   ["CHECK_4_TRAVERSABLE_ORDER", "Z3: List.Traversable reduceReverse preserves left-to-right element & effect order"],
+  ["CHECK_5_FOLD_MAP_PLUS_EQUIV", "Z3: List.Foldable.Fold_Map_Plus right == left over List.Plus & Option.Plus"],
 ]) {
   const { status, rest } = checkStatus(key);
   if (status === "unsat") {
@@ -190,6 +198,17 @@ const ListIntEq1 = { eq: ListIntEq.eq };
   const fr = Bastet_List.Foldable.fold_right((x, acc) => `(${x},${acc})`, "0", xs);
   const FoldStr = Bastet_List.Foldable.Fold_Map(Bastet_String.Monoid);
   const fm = FoldStr.fold_map((x) => String(x), xs);
+  const FoldPlusList = Bastet_List.Foldable.Fold_Map_Plus(Bastet_List.Plus);
+  const FoldPlusOpt = Bastet_List.Foldable.Fold_Map_Plus(Bastet_Option.Plus);
+  const FoldPlusDict = Bastet_List.Foldable.Fold_Map_Plus(Bastet_Dict.Plus);
+  const fmpList = fromList(FoldPlusList.fold_map((x) => toList([x, x * 10]), xs));
+  const fmpOpt = FoldPlusOpt.fold_map((x) => (x >= 2 ? x : undefined), xs);
+  const fmpDict = FoldPlusDict.fold_map((x) => ({ shared: x, [`k${x}`]: x * 10 }), xs);
+  const largeSum = Bastet_List.Foldable.fold_right(
+    (x, acc) => x + acc,
+    0,
+    toList(Array.from({ length: 50000 }, () => 1))
+  );
   const unfolded = fromList(
     Bastet_List.Unfoldable.unfold((n) => (n < 3 ? [n, n + 1] : undefined), 0)
   );
@@ -197,11 +216,16 @@ const ListIntEq1 = { eq: ListIntEq.eq };
     fl === "(((0,1),2),3)" &&
     fr === "(1,(2,(3,0)))" &&
     fm === "123" &&
+    JSON.stringify(fmpList) === "[1,10,2,20,3,30]" &&
+    fmpOpt === 2 &&
+    fmpDict.shared === 1 &&
+    fmpDict.k3 === 30 &&
+    largeSum === 50000 &&
     JSON.stringify(unfolded) === "[0,1,2]"
   ) {
-    pass("Real code: List Foldable (fold_left, fold_right, Fold_Map) and Unfoldable preserve exact order");
+    pass("Real code: List Foldable (fold_left, fold_right, Fold_Map, Fold_Map_Plus, 50k stack safety) and Unfoldable preserve exact order");
   } else {
-    fail("Real code: List Foldable/Unfoldable mismatch", JSON.stringify({ fl, fr, fm, unfolded }));
+    fail("Real code: List Foldable/Unfoldable mismatch", JSON.stringify({ fl, fr, fm, fmpList, fmpOpt, fmpDict, largeSum, unfolded }));
   }
 }
 

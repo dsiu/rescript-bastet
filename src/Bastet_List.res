@@ -57,8 +57,15 @@ module Foldable: FOLDABLE with type t<'a> = list<'a> = {
   let fold_left: (('a, 'b) => 'a, 'a, list<'b>) => 'a = (f, init, xs) =>
     List.reduce(xs, init, (a, b) => f(a, b))
 
-  and fold_right: (('a, 'b) => 'b, 'b, list<'a>) => 'b = (f, init, xs) =>
-    List.reduceReverse(xs, init, (a, b) => f(b, a))
+  and fold_right: (('a, 'b) => 'b, 'b, list<'a>) => 'b = (f, init, xs) => {
+    let arr = List.toArray(xs)
+    let rec loop = (i, acc) =>
+      switch i < 0 {
+      | true => acc
+      | false => loop(i - 1, f(Array.getUnsafe(arr, i), acc))
+      }
+    loop(Array.length(arr) - 1, init)
+  }
 
   module Fold_Map = (M: MONOID) => {
     module D = Bastet_Default.Fold_Map(
@@ -97,7 +104,7 @@ module Foldable: FOLDABLE with type t<'a> = list<'a> = {
       },
     )
 
-    let fold_map = D.fold_map_default_left
+    let fold_map = D.fold_map_default_right
   }
 }
 

@@ -7,7 +7,7 @@ import { fromArray, toArray } from "@rescript/runtime/lib/es6/Stdlib_List.js";
 const sampleCount = 7;
 
 async function load(src) {
-  const [array, list, option, { ArrayF }, dict] = await Promise.all(
+  const [array, list, option, { ArrayF, ListF }, dict] = await Promise.all(
     ["Array", "List", "Option", "Functors", "Dict"].map(name =>
       import(pathToFileURL(join(src, `Bastet_${name}.res.mjs`)).href),
     ),
@@ -24,6 +24,9 @@ async function load(src) {
   const traverseList = ArrayF.List.Traversable.traverse;
   const genericTraverseOption = array.Traversable(option.Applicative).traverse;
   const genericTraverseList = array.Traversable(list.Applicative).traverse;
+  const arrayFoldMapPlusList = ArrayF.List.Fold_Map_Plus.fold_map;
+  const listFoldMapPlusList = ListF.List.Fold_Map_Plus.fold_map;
+  const dictFoldMapPlusList = dict.Foldable.Fold_Map_Plus(list.Plus).fold_map;
   return {
     array,
     list,
@@ -34,6 +37,9 @@ async function load(src) {
     traverseList,
     genericTraverseOption,
     genericTraverseList,
+    arrayFoldMapPlusList,
+    listFoldMapPlusList,
+    dictFoldMapPlusList,
     dict,
   };
 }
@@ -186,6 +192,34 @@ function unfoldableWorkloads(size) {
   ];
 }
 
+function foldMapPlusWorkloads(size) {
+  const input = Array.from({ length: size }, (_, i) => i);
+  const listInput = fromArray(input);
+  const dictInput = Object.fromEntries(input.map(i => [`key${i}`, i]));
+  const listChunk = x => fromArray([x, x + 1, x + 2, x + 3]);
+  const expected = input.flatMap(x => [x, x + 1, x + 2, x + 3]);
+  return [
+    {
+      name: "Array.Fold_Map_Plus List",
+      run: ({ arrayFoldMapPlusList }) => arrayFoldMapPlusList(listChunk, input),
+      expected,
+      toArray,
+    },
+    {
+      name: "List.Fold_Map_Plus List",
+      run: ({ listFoldMapPlusList }) => listFoldMapPlusList(listChunk, listInput),
+      expected,
+      toArray,
+    },
+    {
+      name: "Dict.Fold_Map_Plus List",
+      run: ({ dictFoldMapPlusList }) => dictFoldMapPlusList(listChunk, dictInput),
+      expected,
+      toArray,
+    },
+  ];
+}
+
 function measure(run, check, iterations) {
   let result;
   const start = performance.now();
@@ -229,6 +263,9 @@ for (const [size, iterations, makeWorkloads] of [
   [32, 2000, unfoldableWorkloads],
   [512, 100, unfoldableWorkloads],
   [2048, 20, unfoldableWorkloads],
+  [32, 1000, foldMapPlusWorkloads],
+  [512, 40, foldMapPlusWorkloads],
+  [2048, 5, foldMapPlusWorkloads],
 ]) {
   for (const workload of makeWorkloads(size)) {
     const prepare = (label, modules) => {

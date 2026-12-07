@@ -203,13 +203,22 @@ function's results win. The size column counts input keys.
 The `Array.Unfoldable.unfold` and `List.Unfoldable.unfold` cases unfold
 consecutive integers from `0` up to the reported output size.
 
+The `Array.Fold_Map_Plus List`, `List.Fold_Map_Plus List`, and
+`Dict.Fold_Map_Plus List` cases map each element to a four-element list through
+`Bastet.Functors.ArrayF.List.Fold_Map_Plus`,
+`Bastet.Functors.ListF.List.Fold_Map_Plus`, and
+`Bastet.Dict.Foldable.Fold_Map_Plus(Bastet.List.Plus)`. Their sizes count input
+elements.
+
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
 Use `e34ab1e` as the baseline for Array and List `flat_map` and `apply`,
 `69ef7d6` for `List.Eq`, `e053289` for `Array.traverse`, `cd80e08` for
 `Dict.apply`, `865251b` for `Array.Eq`, `17b9a6a` for generic
-`Array.Traversable`, `648038e` for `Array.Ord`, and `821c659` for
-`Array.Unfoldable.unfold` and `List.Unfoldable.unfold`.
+`Array.Traversable`, `648038e` for `Array.Ord`, `821c659` for
+`Array.Unfoldable.unfold` and `List.Unfoldable.unfold`, and `24f9e9a` for
+`Array.Fold_Map_Plus List`, `List.Fold_Map_Plus List`, and
+`Dict.Fold_Map_Plus List`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.

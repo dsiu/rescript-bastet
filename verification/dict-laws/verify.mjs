@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import * as Bastet_Dict from "../../src/Bastet_Dict.res.mjs";
 import * as Bastet_Array from "../../src/Bastet_Array.res.mjs";
+import * as Bastet_List from "../../src/Bastet_List.res.mjs";
 import * as Bastet_Option from "../../src/Bastet_Option.res.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -75,6 +76,11 @@ const syncChecks = [
     name: "Model sync (Plus.empty is a frozen module-level Object.freeze({}))",
     pattern:
       /let empty = Object\.freeze\(\{\}\);\s*let Plus = \{\s*map:\s*map,\s*alt:\s*merge,\s*empty:\s*empty\s*\};/,
+  },
+  {
+    name: "Model sync (Foldable.fold_right folds Object.keys right-to-left and Fold_Map_Plus uses fold_map_default_right)",
+    pattern:
+      /function fold_right\(f, init, a\) \{\s*return Stdlib_Array\.reduceRight\(Object\.keys\(a\), init, \(acc, key\) => f\(a\[key\], acc\)\);\s*\}[\s\S]*?function Foldable_Fold_Map_Plus\(funarg\) \{\s*let D = Bastet_Default\.Fold_Map_Plus\(funarg\)\(\{\s*fold_left: fold_left,\s*fold_right: fold_right\s*\}\);\s*return \{\s*fold_map: D\.fold_map_default_right\s*\};\s*\}/,
   },
 ];
 
@@ -266,6 +272,48 @@ for (const [key, label] of mustBeUnsat) {
     fail(
       "Real code: Plus.empty immutability check failed",
       JSON.stringify({ isProtected, insertThrows, protoInsertThrows, staysEmpty })
+    );
+  }
+}
+
+// Check 3: Foldable.Fold_Map_Plus preserves own key order (including __proto__), excludes inherited keys, and keeps left-bias
+{
+  const toList = (arr) => {
+    let acc = 0;
+    for (let i = arr.length - 1; i >= 0; i -= 1) acc = { hd: arr[i], tl: acc };
+    return acc;
+  };
+  const fromList = (xs) => {
+    const out = [];
+    for (let cur = xs; cur !== 0; cur = cur.tl) out.push(cur.hd);
+    return out;
+  };
+  const FList = Bastet_Dict.Foldable.Fold_Map_Plus(Bastet_List.Plus);
+  const FOpt = Bastet_Dict.Foldable.Fold_Map_Plus(Bastet_Option.Plus);
+  const FDict = Bastet_Dict.Foldable.Fold_Map_Plus(Bastet_Dict.Plus);
+
+  const src = Object.setPrototypeOf(
+    JSON.parse('{"__proto__": 1, "b": 2, "a": 3}'),
+    { inherited: 99 }
+  );
+  const listOut = fromList(FList.fold_map((x) => toList([x, x * 10]), src));
+  const optOut = FOpt.fold_map((x) => (x >= 2 ? x : undefined), src);
+  const dictOut = FDict.fold_map((x) => ({ shared: x, [`k${x}`]: x * 10 }), src);
+  const inheritedOnly = Object.create({ inherited: 99 });
+  const emptyListOut = fromList(FList.fold_map((x) => toList([x]), inheritedOnly));
+
+  if (
+    JSON.stringify(listOut) === "[1,10,2,20,3,30]" &&
+    optOut === 2 &&
+    dictOut.shared === 1 &&
+    dictOut.k3 === 30 &&
+    emptyListOut.length === 0
+  ) {
+    pass("Real code: Dict.Foldable.Fold_Map_Plus preserves own key order (__proto__), ignores inherited keys, and keeps left-bias");
+  } else {
+    fail(
+      "Real code: Dict.Foldable.Fold_Map_Plus mismatch",
+      JSON.stringify({ listOut, optOut, dictOut, emptyListOut })
     );
   }
 }
