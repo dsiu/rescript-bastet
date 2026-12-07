@@ -28,7 +28,7 @@ module Ord: ORD with type t = Date.t = {
     | (true, true) => #equal_to
     | (true, false) => #greater_than
     | (false, true) => #less_than
-    | (false, false) => unsafe_compare(left, right)
+    | (false, false) => Bastet_Float.Ord.compare(left, right)
     }
   }
 
