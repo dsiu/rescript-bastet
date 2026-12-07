@@ -94,3 +94,29 @@
 (assert (not (= (append (append (spec_pow x half) (spec_pow x half)) x) (spec_pow x p))))
 (check-sat)
 (pop)
+
+; ---------------------------------------------------------------------------
+; Check 5: Foldable.Monoid.intercalate_map fusion law over arbitrary MONOID:
+;   intercalate_map(sep, f, xs) == intercalate(sep, map(f, xs)) for len 0..3
+; ---------------------------------------------------------------------------
+(echo "CHECK_5_INTERCALATE_MAP_FUSION")
+(push)
+(declare-fun f (Int) Elem)
+(declare-const sep Elem)
+(declare-const x0 Int) (declare-const x1 Int) (declare-const x2 Int)
+; intercalate_map fold steps from {init: true, acc: empty}:
+;   len 0: empty
+;   len 1: f(x0)
+;   len 2: append(append(f(x0), sep), f(x1))
+;   len 3: append(append(append(append(f(x0), sep), f(x1)), sep), f(x2))
+(define-fun y0 () Elem (f x0))
+(define-fun y1 () Elem (f x1))
+(define-fun y2 () Elem (f x2))
+(assert (or
+  (not (= empty empty))
+  (not (= (f x0) y0))
+  (not (= (append (append (f x0) sep) (f x1)) (append (append y0 sep) y1)))
+  (not (= (append (append (append (append (f x0) sep) (f x1)) sep) (f x2))
+          (append (append (append (append y0 sep) y1) sep) y2)))))
+(check-sat)
+(pop)

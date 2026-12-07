@@ -161,9 +161,14 @@ describe("Functions helpers", () => {
     )
   })
 
-  it("places delimiters and separators around or between values in order", () =>
+  it("places delimiters and separators around or between values in order", () => {
+    let calls = []
+    let render = n => {
+      Stdlib.Array.push(calls, n)
+      Int.Show.show(n)
+    }
     to_be(
-      ("|a|bc|", "#2#1#", "|", "abc", "", "a", "a|bc"),
+      ("|a|bc|", "#2#1#", "|", "abc", "", "a", "a|bc", "", "7", "2|1|3", [7, 2, 1, 3]),
       expect((
         Surround.surround(~delimiter="|", list{"a", "bc"}),
         Surround.surround_map(~delimiter="#", Int.Show.show, list{2, 1}),
@@ -172,10 +177,14 @@ describe("Functions helpers", () => {
         Join.intercalate(~separator="|", list{}),
         Join.intercalate(~separator="|", list{"a"}),
         Join.intercalate(~separator="|", list{"a", "bc"}),
+        Join.intercalate_map(~separator="|", render, list{}),
+        Join.intercalate_map(~separator="|", render, list{7}),
+        Join.intercalate_map(~separator="|", render, list{2, 1, 3}),
+        calls,
       )),
       ...
     )
-  )
+  })
 
   it("sequences effects, chooses the first present value, and folds in input order", () => {
     let step = (acc, x) => x > 0 ? Some(acc * 10 + x) : None
