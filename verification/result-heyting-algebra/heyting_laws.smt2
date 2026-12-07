@@ -12,12 +12,13 @@
 ;   Quasireflexive_Eq: tag_a == tag_b
 ;   Quasireflexive_Ord (<=): tag_a <= tag_b
 ;   Strict lattice order (<=_L): tag_a < tag_b or (tag_a == tag_b and val_a <= val_b)
-;   not(tag, val) (exact match to src/Bastet_Result.res:294-301):
-;     Ok(a') if Ok.eq(a', Ok.top)       => Error(Error.bottom)
-;     Ok(a') if Ok.eq(a', Ok.bottom)    => Error(Error.top)
-;     Ok(_)                             => Error(Error.bottom)
-;     Error(a') if Error.eq(a', Error.top) => Ok(Ok.bottom)
-;     Error(_)                          => Ok(Ok.top)
+;   not(tag, val) (exact match to src/Bastet_Result.res:294-302):
+;     Ok(a') if Ok.eq(a', Ok.top)          => Error(Error.bottom)
+;     Ok(a') if Ok.eq(a', Ok.bottom)       => Error(Error.top)
+;     Ok(_)                                => Error(Error.bottom)
+;     Error(a') if Error.eq(a', Error.bottom) => Ok(Ok.top)
+;     Error(a') if Error.eq(a', Error.top)    => Ok(Ok.bottom)
+;     Error(_)                             => Ok(Ok.top)
 ;   implies(a, b) = join(not(a), b)
 
 (set-logic QF_LIA)
@@ -49,7 +50,7 @@
 (define-fun not_val ((n_ok Int) (n_err Int) (t Int) (v Int)) Int
   (ite (= t 1)
     (ite (or (= v n_ok) (not (= v 0))) 0 n_err)
-    (ite (= v n_err) 0 n_ok)))
+    (ite (or (= v 0) (not (= v n_err))) n_ok 0)))
 
 ; Implies(a, b) = join(not(a), b)
 (define-fun imp_tag ((ta Int) (tb Int)) Int
@@ -65,7 +66,7 @@
 (define-fun not_h8_val ((t Int) (v Int)) Int
   (ite (= t 1)
     (ite (or (h4_eq v 3) (not (h4_eq v 0))) 0 3)
-    (ite (h4_eq v 3) 0 3)))
+    (ite (or (h4_eq v 0) (not (h4_eq v 3))) 3 0)))
 (define-fun imp_h8_tag ((ta Int) (tb Int)) Int
   (join_tag (not_h8_tag ta) tb))
 (define-fun imp_h8_val ((ta Int) (va Int) (tb Int) (vb Int)) Int

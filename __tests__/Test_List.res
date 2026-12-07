@@ -158,12 +158,10 @@ describe("List.Foldable.Fold_Map_Plus", () => {
   it("preserves left-bias for Option.Plus and Dict.Plus", () => {
     let first_even = WithOption.fold_map(x => mod(x, 2) == 0 ? Some(x) : None, list{1, 4, 6, 8})
     let no_even = WithOption.fold_map(x => mod(x, 2) == 0 ? Some(x) : None, list{1, 3, 5})
-    let dict_result = WithDict.fold_map(x => {
-      let d = Stdlib_Dict.make()
-      Stdlib_Dict.set(d, "shared", x)
-      Stdlib_Dict.set(d, Stdlib_Int.toString(x), x * 10)
-      d
-    }, list{1, 2, 3})
+    let dict_result = WithDict.fold_map(
+      x => Stdlib_Dict.fromArray([("shared", x), (Stdlib_Int.toString(x), x * 10)]),
+      list{1, 2, 3},
+    )
     to_be(
       (Some(4), None, Some(1), Some(10), Some(20), Some(30)),
       expect((

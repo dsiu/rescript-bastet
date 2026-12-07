@@ -206,7 +206,7 @@ module Foldable = (F: FOLDABLE) => {
       let go = (acc, x) =>
         switch acc {
         | {init: true, acc: _} => {init: false, acc: f(x)}
-        | {init: _, acc: acc'} =>
+        | {init: false, acc: acc'} =>
           open I
           {init: false, acc: \"<:>"(\"<:>"(acc', separator), f(x))}
         }
@@ -218,7 +218,7 @@ module Foldable = (F: FOLDABLE) => {
       let go = (acc, x) =>
         switch acc {
         | {init: true, acc: _} => {init: false, acc: x}
-        | {init: _, acc: acc'} =>
+        | {init: false, acc: acc'} =>
           open I
           {init: false, acc: \"<:>"(\"<:>"(acc', separator), x)}
         }
