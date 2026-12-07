@@ -423,7 +423,7 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
 
     type t = array<S.t>
 
-    let show = xs => "[" ++ (M.intercalate(~separator=", ", Functor.map(S.show, xs)) ++ "]")
+    let show = xs => "[" ++ (M.intercalate_map(~separator=", ", S.show, xs) ++ "]")
   }
 
   module Invariant: INVARIANT with type t<'a> = array<'a> = {

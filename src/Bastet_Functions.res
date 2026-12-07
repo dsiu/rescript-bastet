@@ -202,7 +202,19 @@ module Foldable = (F: FOLDABLE) => {
 
     let fold: F.t<M.t> => M.t = FM.fold_map(id, _)
 
-    and intercalate: (~separator: M.t, F.t<M.t>) => M.t = (~separator, xs) => {
+    and intercalate_map: (~separator: M.t, 'a => M.t, F.t<'a>) => M.t = (~separator, f, xs) => {
+      let go = (acc, x) =>
+        switch acc {
+        | {init: true, acc: _} => {init: false, acc: f(x)}
+        | {init: _, acc: acc'} =>
+          open I
+          {init: false, acc: \"<:>"(\"<:>"(acc', separator), f(x))}
+        }
+
+      F.fold_left(go, {init: true, acc: M.empty}, xs).acc
+    }
+
+    let intercalate: (~separator: M.t, F.t<M.t>) => M.t = (~separator, xs) => {
       let go = (acc, x) =>
         switch acc {
         | {init: true, acc: _} => {init: false, acc: x}

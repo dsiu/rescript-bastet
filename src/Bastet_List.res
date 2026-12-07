@@ -54,8 +54,7 @@ module Alternative: ALTERNATIVE with type t<'a> = list<'a> = {
 module Foldable: FOLDABLE with type t<'a> = list<'a> = {
   type t<'a> = list<'a>
 
-  let fold_left: (('a, 'b) => 'a, 'a, list<'b>) => 'a = (f, init, xs) =>
-    List.reduce(xs, init, (a, b) => f(a, b))
+  let fold_left: (('a, 'b) => 'a, 'a, list<'b>) => 'a = (f, init, xs) => List.reduce(xs, init, f)
 
   and fold_right: (('a, 'b) => 'b, 'b, list<'a>) => 'b = (f, init, xs) => {
     let arr = List.toArray(xs)
@@ -167,7 +166,7 @@ module Show: SHOW_F = (S: SHOW) => {
 
   type t = list<S.t>
 
-  let show = xs => "[" ++ (M.intercalate(~separator=", ", Functor.map(S.show, xs)) ++ "]")
+  let show = xs => "[" ++ (M.intercalate_map(~separator=", ", S.show, xs) ++ "]")
 }
 
 module Infix = {

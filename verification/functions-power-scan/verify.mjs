@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import * as Bastet_Functions from "../../src/Bastet_Functions.res.mjs";
 import * as Bastet_Array from "../../src/Bastet_Array.res.mjs";
+import * as Bastet_Dict from "../../src/Bastet_Dict.res.mjs";
 import * as Bastet_List from "../../src/Bastet_List.res.mjs";
 import * as Bastet_String from "../../src/Bastet_String.res.mjs";
 import * as Bastet_Int from "../../src/Bastet_Int.res.mjs";
@@ -51,6 +52,11 @@ const syncChecks = [
   {
     name: "Model sync (Traversable.Scan.scan_right threads state via map_accum_right)",
     pattern: /let scan_right = \(f, init, xs\) => map_accum_right\(\(b, a\) => \{\s*let b\$p = f\(a, b\);\s*return \{\s*accum:\s*b\$p,\s*value:\s*b\$p\s*\};\s*\}, init, xs\)\.value;/,
+  },
+  {
+    name: "Model sync (Foldable.Monoid.intercalate_map fuses f(x) into left fold with {init, acc})",
+    pattern:
+      /let intercalate_map = \(separator, f, xs\) => \{\s*let go = \(acc, x\) => \{\s*if \(acc\.init\) \{\s*return \{\s*init: false,\s*acc: f\(x\)\s*\};\s*\} else \{\s*return \{\s*init: false,\s*acc: I\.\$less\$colon\$great\(I\.\$less\$colon\$great\(acc\.acc, separator\), f\(x\)\)\s*\};\s*\}\s*\};\s*return F\.fold_left\(go, \{\s*init: true,\s*acc: M\.empty\s*\}, xs\)\.acc;\s*\};/,
   },
 ];
 
@@ -102,6 +108,7 @@ const mustBeUnsat = [
   ["CHECK_2_BASE_CASES", "Z3: Monoid.power base cases (p <= 0 => empty, p == 1 => x) for all p <= 1"],
   ["CHECK_3_INDUCTIVE_EVEN", "Z3: Monoid.power inductive step (even p >= 2) over any lawful MONOID"],
   ["CHECK_4_INDUCTIVE_ODD", "Z3: Monoid.power inductive step (odd p >= 2) over any lawful MONOID"],
+  ["CHECK_5_INTERCALATE_MAP_FUSION", "Z3: Foldable.Monoid.intercalate_map fusion law over arbitrary MONOID"],
 ];
 
 for (const [key, label] of mustBeUnsat) {
@@ -214,23 +221,40 @@ for (const [key, label] of mustBeUnsat) {
   }
 }
 
-// 3C. Foldable.Monoid.intercalate and Foldable.Semigroup.surround_map
+// 3C. Foldable.Monoid.intercalate, intercalate_map, and Foldable.Semigroup.surround_map
 {
   const ArrF = Bastet_Functions.Foldable(Bastet_Array.Foldable);
   const ArrM = ArrF.Monoid(Bastet_String.Monoid);
   const ArrS = ArrF.Semigroup(Bastet_String.Semigroup);
+  const ListM = Bastet_Functions.Foldable(Bastet_List.Foldable).Monoid(Bastet_String.Monoid);
+  const DictM = Bastet_Functions.Foldable(Bastet_Dict.Foldable).Monoid(Bastet_String.Monoid);
+
+  function listFromArray(arr) {
+    let l = 0;
+    for (let i = arr.length - 1; i >= 0; i--) l = { hd: arr[i], tl: l };
+    return l;
+  }
 
   let ok = true;
   for (let n = 0; n <= 6; n++) {
     const xs = Array.from({ length: n }, (_, i) => `e${i}`);
+    const ls = listFromArray(xs);
+    const ds = Object.fromEntries(xs.map((v, i) => [`k${i}`, v]));
+    const fmt = (s) => `<${s}>`;
+    const expectedMapped = xs.map(fmt).join(",");
     if (ArrM.intercalate(",", xs) !== xs.join(",")) ok = false;
+    if (ArrM.intercalate_map(",", fmt, xs) !== expectedMapped) ok = false;
+    if (ListM.intercalate_map(",", fmt, ls) !== expectedMapped) ok = false;
+    if (DictM.intercalate_map(",", fmt, ds) !== expectedMapped) ok = false;
     const expectedSurround = n === 0 ? "|" : `|${xs.map((s) => `[${s}]`).join("|")}|`;
     if (ArrS.surround_map("|", (s) => `[${s}]`, xs) !== expectedSurround) ok = false;
   }
+  const sparse = [, 1, , 2, ,];
+  if (ArrM.intercalate_map(", ", Bastet_Int.Show.show, sparse) !== "1, 2") ok = false;
   if (ok) {
-    pass("Real code: Foldable.Monoid.intercalate & Foldable.Semigroup.surround_map match exact specs (n = 0..6)");
+    pass("Real code: Foldable.Monoid.intercalate, intercalate_map (Array/List/Dict/sparse), & surround_map match exact specs");
   } else {
-    fail("Real code: Foldable.Monoid.intercalate / surround_map mismatch");
+    fail("Real code: Foldable.Monoid.intercalate / intercalate_map / surround_map mismatch");
   }
 }
 

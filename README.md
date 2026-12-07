@@ -210,15 +210,21 @@ The `Array.Fold_Map_Plus List`, `List.Fold_Map_Plus List`, and
 `Bastet.Dict.Foldable.Fold_Map_Plus(Bastet.List.Plus)`. Their sizes count input
 elements.
 
+The `Array.Show` and `List.Show` cases format integer collections with
+`Bastet.Int.Show`, including sparse arrays with every fourth index populated.
+The `Functions.intercalate` cases join string arrays and lists through
+`Bastet.Functions.Foldable` with `Bastet.String.Monoid`.
+
 To compare against another revision, build it in a separate checkout with the
 same Node version and dependencies. Then run `yarn bench /path/to/checkout/src`.
 Use `e34ab1e` as the baseline for Array and List `flat_map` and `apply`,
 `69ef7d6` for `List.Eq`, `e053289` for `Array.traverse`, `cd80e08` for
 `Dict.apply`, `865251b` for `Array.Eq`, `17b9a6a` for generic
 `Array.Traversable`, `648038e` for `Array.Ord`, `821c659` for
-`Array.Unfoldable.unfold` and `List.Unfoldable.unfold`, and `24f9e9a` for
+`Array.Unfoldable.unfold` and `List.Unfoldable.unfold`, `24f9e9a` for
 `Array.Fold_Map_Plus List`, `List.Fold_Map_Plus List`, and
-`Dict.Fold_Map_Plus List`.
+`Dict.Fold_Map_Plus List`, and `4571536` for `Array.Show`, `List.Show`, and
+`Functions.intercalate`.
 
 The command warms up each implementation, alternates baseline and current
 samples, and checks output values, order, and holes outside the timed interval.

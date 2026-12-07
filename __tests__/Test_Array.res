@@ -480,3 +480,56 @@ describe("Array.Foldable.Fold_Map_Plus", () => {
     )
   })
 })
+
+describe("Array.Show", () => {
+  module IntShow = Array.Show(Bastet.Int.Show)
+  module StringShow = Array.Show(Bastet.String.Show)
+  module OptionIntShow = Array.Show({
+    type t = option<int>
+    let show = x =>
+      switch x {
+      | None => "None"
+      | Some(n) => "Some(" ++ Bastet.Int.Show.show(n) ++ ")"
+      }
+  })
+
+  it("formats empty, singleton, multi-element, and empty-string arrays", () => {
+    to_be(
+      ("[]", "[1]", "[1, 2, 3]", "[]", "[, ]", "[, a]"),
+      expect((
+        IntShow.show([]),
+        IntShow.show([1]),
+        IntShow.show([1, 2, 3]),
+        StringShow.show([""]),
+        StringShow.show(["", ""]),
+        StringShow.show(["", "a"]),
+      )),
+      ...
+    )
+  })
+
+  it("skips sparse holes while formatting explicit undefined values", () => {
+    let sparse: array<int> = %raw(`[, 1, , 2, ,]`)
+    let all_holes: array<int> = %raw(`[, ,]`)
+    let mixed: array<option<int>> = %raw(`[, undefined, , 3]`)
+    to_be(
+      ("[1, 2]", "[]", "[None, Some(3)]"),
+      expect((IntShow.show(sparse), IntShow.show(all_holes), OptionIntShow.show(mixed))),
+      ...
+    )
+  })
+
+  it("calls the element Show once per present element in left-to-right order", () => {
+    let calls = []
+    module RecordingShow = Array.Show({
+      type t = int
+      let show = n => {
+        Stdlib_Array.push(calls, n)
+        Bastet.Int.Show.show(n)
+      }
+    })
+    let sparse: array<int> = %raw(`[, 10, , 20, 30]`)
+    let result = RecordingShow.show(sparse)
+    to_be(("[10, 20, 30]", [10, 20, 30]), expect((result, calls)), ...)
+  })
+})
