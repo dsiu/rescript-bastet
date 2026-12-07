@@ -43,7 +43,7 @@ const syncChecks = [
   {
     name: "Model sync (Heyting_Algebra.not uses Ok.eq/Error.eq and always flips Ok <-> Error)",
     pattern:
-      /let not = a => \{\s*if \(a\.TAG !== "Ok"\) \{\s*if \(\$\$Error\.eq\(a\._0, \$\$Error\.top\)\) \{\s*return \{\s*TAG: "Ok",\s*_0: Ok\.bottom\s*\};\s*\} else \{\s*return \{\s*TAG: "Ok",\s*_0: Ok\.top\s*\};\s*\}\s*\}\s*let a\$p = a\._0;\s*if \(Ok\.eq\(a\$p, Ok\.top\) \|\| !Ok\.eq\(a\$p, Ok\.bottom\)\) \{\s*return \{\s*TAG: "Error",\s*_0: \$\$Error\.bottom\s*\};\s*\} else \{\s*return \{\s*TAG: "Error",\s*_0: \$\$Error\.top\s*\};\s*\}\s*\};/,
+      /let not = a => \{\s*if \(a\.TAG === "Ok"\) \{\s*let a\$p = a\._0;\s*if \(Ok\.eq\(a\$p, Ok\.top\) \|\| !Ok\.eq\(a\$p, Ok\.bottom\)\) \{\s*return \{\s*TAG: "Error",\s*_0: \$\$Error\.bottom\s*\};\s*\} else \{\s*return \{\s*TAG: "Error",\s*_0: \$\$Error\.top\s*\};\s*\}\s*\}\s*let a\$p\$1 = a\._0;\s*if \(\$\$Error\.eq\(a\$p\$1, \$\$Error\.bottom\) \|\| !\$\$Error\.eq\(a\$p\$1, \$\$Error\.top\)\) \{\s*return \{\s*TAG: "Ok",\s*_0: Ok\.top\s*\};\s*\} else \{\s*return \{\s*TAG: "Ok",\s*_0: Ok\.bottom\s*\};\s*\}\s*\};/,
   },
   {
     name: "Model sync (Heyting_Algebra.implies is join(not(a), b))",

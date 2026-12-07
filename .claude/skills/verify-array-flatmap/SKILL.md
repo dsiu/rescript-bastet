@@ -1,6 +1,6 @@
 ---
 name: verify-array-flatmap
-description: "Formally verify Bastet_Array.concat_chunks and Bastet_Array.flat_map (src/Bastet_Array.res) against 32-bit signed/unsigned batching arithmetic, IEEE-754 Float64 length-overflow tracking, and naive Array.concat equivalence using Z3 and real-code differential checks. Use whenever editing src/Bastet_Array.res, src/Bastet_ArrayF.res (Apply/Monad), or touching array flattening, batching, or sparse-array length handling."
+description: "Formally verify Bastet_ArrayF.Make concat_chunks and flat_map (src/Bastet_ArrayF.res) against 32-bit signed/unsigned batching arithmetic, IEEE-754 Float64 length-overflow tracking, and naive Array.concat equivalence using Z3 and real-code differential checks. Use whenever editing src/Bastet_ArrayF.res, src/Bastet_Array.res, or touching array flattening, batching, or sparse-array length handling."
 ---
 
 # Verify `Bastet_Array.flat_map` and `concat_chunks`

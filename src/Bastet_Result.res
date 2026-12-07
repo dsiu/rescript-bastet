@@ -296,6 +296,7 @@ module Many_Valued_Logic = {
       | Ok(a') if Ok.eq(a', Ok.top) => Error(Error.bottom)
       | Ok(a') if Ok.eq(a', Ok.bottom) => Error(Error.top)
       | Ok(_) => Error(Error.bottom)
+      | Error(a') if Error.eq(a', Error.bottom) => Ok(Ok.top)
       | Error(a') if Error.eq(a', Error.top) => Ok(Ok.bottom)
       | Error(_) => Ok(Ok.top)
       }

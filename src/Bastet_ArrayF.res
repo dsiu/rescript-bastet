@@ -253,8 +253,9 @@ module Make = (A: IMPL): ARRAY => {
       | Collecting(_) => concat_chunks(chunks)
       }
     }
+
   let get_checked = (xs, i) => {
-    if i < 0 || i >= Array.length(xs) {
+    if i < 0 || i >= A.length(xs) {
       throw(Invalid_argument("index out of bounds"))
     } else {
       Array.getUnsafe(xs, i)

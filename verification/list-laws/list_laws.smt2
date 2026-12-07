@@ -58,7 +58,7 @@
 ; Non-commutative step: step(acc, x) = 3 * acc + x
 (define-fun fl3 ((z Int) (x0 Int) (x1 Int) (x2 Int)) Int
   (+ (* 3 (+ (* 3 (+ (* 3 z) x0)) x1)) x2))
-; Descending index loop over arr = [x0, x1, x2] with g(x, acc) = 3 * acc + x:
+; Right-to-left Array.reduceRight over arr = [x0, x1, x2] with g(x, acc) = 3 * acc + x:
 (define-fun fr3_arr ((z Int) (x0 Int) (x1 Int) (x2 Int)) Int
   (let ((acc1 (+ (* 3 z) x2)))
   (let ((acc2 (+ (* 3 acc1) x1)))
