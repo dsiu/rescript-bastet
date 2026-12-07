@@ -224,6 +224,8 @@ module Make = (A: IMPL): ARRAY => {
     }
   }
 
+  let max_array_length = 4294967295.0
+
   let flat_map = (xs, f) =>
     if Array.length(xs) <= 2 {
       Array.reduce(xs, [], (result, x) => Array.concat(result, f(x)))
@@ -236,7 +238,7 @@ module Make = (A: IMPL): ARRAY => {
           let chunk = Array.concat([], f(x))
           let chunk_length = Array.length(chunk)
           let length = length +. Int.toFloat(chunk_length)
-          if length > 4294967295.0 {
+          if length > max_array_length {
             Native(Array.concat(concat_chunks(chunks), chunk))
           } else {
             if chunk_length != 0 {

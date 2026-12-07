@@ -86,9 +86,11 @@ const syncChecks = [
     ok: /Array\.length\(xs\)\s*<=\s*2\b/.test(resSource),
   },
   {
-    label: "overflow threshold 4294967295.0",
+    label: "overflow threshold max_array_length = 4294967295.0",
     file: "src/Bastet_ArrayF.res",
-    ok: /length\s*>\s*4294967295\.0\b/.test(resSource),
+    ok:
+      /let\s+max_array_length\s*=\s*4294967295\.0\b/.test(resSource) &&
+      /length\s*>\s*max_array_length\b/.test(resSource),
   },
   {
     label: "concat_chunks compiled Float64 batching",
