@@ -319,7 +319,7 @@ module MakeWithFlatMap = (A: IMPL_WITH_FLAT_MAP): ARRAY => {
         },
       )
 
-      let fold_map = D.fold_map_default_left
+      let fold_map = D.fold_map_default_right
     }
   }
 

@@ -125,6 +125,7 @@ for (const [key, label] of [
   ["CHECK_3_FOLD_LEFT_DEFAULT", "Z3: Default.Fold.fold_left_default === direct fold_left for arbitrary binary step"],
   ["CHECK_4_FOLD_RIGHT_DEFAULT", "Z3: Default.Fold.fold_right_default === direct fold_right for arbitrary binary step"],
   ["CHECK_5_FOLD_MAP_LEFT_RIGHT", "Z3: Default.Fold_Map left === right over non-commutative Monoid"],
+  ["CHECK_6_FOLD_MAP_PLUS_LEFT_RIGHT", "Z3: Default.Fold_Map_Plus left === right over List.Plus & Option.Plus"],
 ]) {
   const { status, rest } = checkStatus(key);
   if (status === "unsat") {
@@ -149,13 +150,22 @@ for (const [key, label] of [
   const FM = Bastet_Default.Fold_Map(Bastet_String.Monoid)(Bastet_List.Foldable);
   const fmL = FM.fold_map_default_left((s) => `[${s}]`, xs);
   const fmR = FM.fold_map_default_right((s) => `[${s}]`, xs);
+  const FMP = Bastet_Default.Fold_Map_Plus(Bastet_List.Plus)(Bastet_List.Foldable);
+  const fmpL = FMP.fold_map_default_left((s) => toList([s, s.toUpperCase()]), xs);
+  const fmpR = FMP.fold_map_default_right((s) => toList([s, s.toUpperCase()]), xs);
 
-  if (flDirect === flDefault && frDirect === frDefault && fmL === "[a][b][c]" && fmL === fmR) {
-    pass("Real code: Default.Fold & Fold_Map match direct folds on non-commutative operations");
+  if (
+    flDirect === flDefault &&
+    frDirect === frDefault &&
+    fmL === "[a][b][c]" &&
+    fmL === fmR &&
+    JSON.stringify(fmpL) === JSON.stringify(fmpR)
+  ) {
+    pass("Real code: Default.Fold, Fold_Map, and Fold_Map_Plus match direct folds on non-commutative operations");
   } else {
     fail(
-      "Real code: Default.Fold / Fold_Map mismatch",
-      JSON.stringify({ flDirect, flDefault, frDirect, frDefault, fmL, fmR })
+      "Real code: Default.Fold / Fold_Map / Fold_Map_Plus mismatch",
+      JSON.stringify({ flDirect, flDefault, frDirect, frDefault, fmL, fmR, fmpL, fmpR })
     );
   }
 }

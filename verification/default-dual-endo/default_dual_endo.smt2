@@ -116,3 +116,28 @@
 (assert (not (= fm_left fm_right)))
 (check-sat)
 (pop)
+
+; ---------------------------------------------------------------------------
+; CHECK 6: Bastet_Default.Fold_Map_Plus: fold_map_default_left == fold_map_default_right
+;   over non-commutative List.Plus (Seq Int) and left-biased Option.Plus (first Some)
+; ---------------------------------------------------------------------------
+(echo "CHECK_6_FOLD_MAP_PLUS_LEFT_RIGHT")
+(push)
+(declare-const a (Seq Int))
+(declare-const b (Seq Int))
+(declare-const c (Seq Int))
+(define-fun fmp_left  () (Seq Int) (seq.++ (seq.++ (seq.++ nil a) b) c))
+(define-fun fmp_right () (Seq Int) (seq.++ a (seq.++ b (seq.++ c nil))))
+(declare-const s0 Bool) (declare-const v0 Int)
+(declare-const s1 Bool) (declare-const v1 Int)
+(declare-const s2 Bool) (declare-const v2 Int)
+(define-fun ol_s () Bool (or (or (or false s0) s1) s2))
+(define-fun ol_v () Int  (ite (or (or false s0) s1) (ite (or false s0) (ite false 0 v0) v1) v2))
+(define-fun or_s () Bool (or s0 (or s1 (or s2 false))))
+(define-fun or_v () Int  (ite s0 v0 (ite s1 v1 (ite s2 v2 0))))
+(assert (or
+  (not (= fmp_left fmp_right))
+  (not (= ol_s or_s))
+  (and ol_s (not (= ol_v or_v)))))
+(check-sat)
+(pop)

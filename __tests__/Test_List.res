@@ -108,3 +108,73 @@ describe("List.Unfoldable", () => {
     )
   })
 })
+
+describe("List.Foldable.fold_right", () => {
+  it("folds right-to-left in non-commutative order and stays stack-safe on large lists", () => {
+    let ordered = List.Foldable.fold_right((x, acc) => "(" ++ Stdlib_Int.toString(x) ++ "," ++ acc ++ ")", "0", list{1, 2, 3})
+    let empty = List.Foldable.fold_right((x, acc) => x + acc, 7, list{})
+    let count = 50000
+    let large = Stdlib_List.fromArray(Stdlib_Array.fromInitializer(~length=count, _ => 1))
+    let large_sum = List.Foldable.fold_right((x, acc) => x + acc, 0, large)
+    to_be(("(1,(2,(3,0)))", 7, count), expect((ordered, empty, large_sum)), ...)
+  })
+})
+
+describe("List.Foldable.Fold_Map_Plus", () => {
+  module WithList = Functors.ListF.List.Fold_Map_Plus
+  module WithOption = Functors.ListF.Option.Fold_Map_Plus
+  module WithDict = List.Foldable.Fold_Map_Plus(Bastet.Dict.Plus)
+
+  it("returns empty without invoking the callback on empty input", () => {
+    let calls = ref(0)
+    let list_result = WithList.fold_map(x => {
+      calls := calls.contents + 1
+      list{x}
+    }, list{})
+    let option_result = WithOption.fold_map(x => {
+      calls := calls.contents + 1
+      Some(x)
+    }, list{})
+    to_be((list{}, None, 0), expect((list_result, option_result, calls.contents)), ...)
+  })
+
+  it("preserves element order across multi-element chunks and large lists", () => {
+    let expand = x =>
+      switch x {
+      | 0 => list{}
+      | n => list{n, n * 10, n * 100}
+      }
+    let result = WithList.fold_map(expand, list{1, 0, 2, 0, 3})
+    let large_expected = Stdlib_Array.fromInitializer(~length=5000, i => i)
+    let large_input = Stdlib_List.fromArray(large_expected)
+    let large_result = WithList.fold_map(x => list{x}, large_input)->Stdlib_List.toArray
+    to_be(
+      (list{1, 10, 100, 2, 20, 200, 3, 30, 300}, large_expected),
+      expect((result, large_result)),
+      ...
+    )
+  })
+
+  it("preserves left-bias for Option.Plus and Dict.Plus", () => {
+    let first_even = WithOption.fold_map(x => mod(x, 2) == 0 ? Some(x) : None, list{1, 4, 6, 8})
+    let no_even = WithOption.fold_map(x => mod(x, 2) == 0 ? Some(x) : None, list{1, 3, 5})
+    let dict_result = WithDict.fold_map(x => {
+      let d = Stdlib_Dict.make()
+      Stdlib_Dict.set(d, "shared", x)
+      Stdlib_Dict.set(d, Stdlib_Int.toString(x), x * 10)
+      d
+    }, list{1, 2, 3})
+    to_be(
+      (Some(4), None, Some(1), Some(10), Some(20), Some(30)),
+      expect((
+        first_even,
+        no_even,
+        Stdlib_Dict.get(dict_result, "shared"),
+        Stdlib_Dict.get(dict_result, "1"),
+        Stdlib_Dict.get(dict_result, "2"),
+        Stdlib_Dict.get(dict_result, "3"),
+      )),
+      ...
+    )
+  })
+})
