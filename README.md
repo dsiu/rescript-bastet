@@ -155,9 +155,9 @@ This combinator lives at the intersection of `Foldable` and `Monoid` (not on
 `Monoid` alone), mirroring `Semigroup.surround_map` and `Semigroup.surround` in
 the same module and matching standard FP libraries: PureScript
 `Data.Foldable.intercalate` and `Data.Semigroup.Foldable.intercalateMap`,
-Haskell `Data.List.intercalate` and `intercalateMap` (in `text-builder` and
-`semigroupoids`), Scala Cats `Foldable.intercalate`, and `fp-ts`
-`Foldable.intercalate`.
+Haskell `Data.List.intercalate`, `text-builder` `intercalateMap`, and
+`semigroupoids` `intercalateMap1`, Scala Cats `Foldable.intercalate`, and
+`fp-ts` `Foldable.intercalate`.
 
 ### Promise application
 
