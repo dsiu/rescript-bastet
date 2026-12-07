@@ -568,12 +568,6 @@ module Make = (T: TEST, Q: QUICKCHECK with type t = T.test) => {
   ) => {
     module V = Verify.Eq(E)
 
-    let transitivity_with: (E.t => (E.t, E.t, E.t)) => T.test = equivalent_triple =>
-      Q.property(~name="should satisfy transitivity on equivalent inputs", A.make, seed => {
-        let (a, b, c) = equivalent_triple(seed)
-        E.eq(a, b) && E.eq(b, c) && V.transitivity(a, b, c)
-      })
-
     let suite = name =>
       T.suite(
         name ++ ".Eq",
