@@ -48,6 +48,11 @@ const syncChecks = [
     pattern: /function append\(a, b\) \{\s*return new Date\(a\.getTime\(\) \+ b\.getTime\(\)\);\s*\}/,
   },
   {
+    name: "Model sync (Date.Eq.eq delegates getTime() to Float.Eq.eq)",
+    pattern:
+      /function eq\(a, b\) \{\s*return Bastet_Float\.Eq\.eq\(a\.getTime\(\), b\.getTime\(\)\);\s*\}\s*let Eq = \{\s*eq: eq\s*\};/,
+  },
+  {
     name: "Model sync (Date.Ord.compare orders NaN as greatest and delegates finite timestamps to Float.Ord.compare)",
     pattern:
       /function compare\(a, b\) \{[\s\S]*?Number\.isNaN\(left\)[\s\S]*?Number\.isNaN\(right\)[\s\S]*?return "equal_to";[\s\S]*?return "greater_than";[\s\S]*?return "less_than";[\s\S]*?Bastet_Float\.Ord\.compare\(left, right\);/,
