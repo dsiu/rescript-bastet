@@ -400,11 +400,11 @@ describe("Dict", () => {
     it("preserves own key order across __proto__, multi-element chunks, and large dicts", () => {
       let with_proto: dict<int> = %raw(`Object.setPrototypeOf(JSON.parse('{"__proto__": 1, "b": 2, "a": 3}'), {inherited: 99})`)
       let proto_result = WithList.fold_map(x => list{x, x * 10}, with_proto)
-      let large = Stdlib_Dict.make()
-      let large_expected = Stdlib_Array.fromInitializer(~length=3000, i => {
-        Stdlib_Dict.set(large, "k" ++ Stdlib_Int.toString(i), i)
-        i
-      })
+      let large_expected = Stdlib_Array.fromInitializer(~length=3000, i => i)
+      let large =
+        large_expected
+        ->Stdlib_Array.map(i => ("k" ++ Stdlib_Int.toString(i), i))
+        ->Stdlib_Dict.fromArray
       let large_result = WithList.fold_map(x => list{x}, large)->Stdlib_List.toArray
       to_be(
         (list{1, 10, 2, 20, 3, 30}, large_expected),
@@ -417,12 +417,10 @@ describe("Dict", () => {
       let input = dict{"a": 1, "b": 4, "c": 6, "d": 8}
       let first_even = WithOption.fold_map(x => mod(x, 2) == 0 ? Some(x) : None, input)
       let no_even = WithOption.fold_map(x => mod(x, 2) == 0 ? Some(x) : None, dict{"a": 1, "b": 3})
-      let dict_result = WithDict.fold_map(x => {
-        let d = Stdlib_Dict.make()
-        Stdlib_Dict.set(d, "shared", x)
-        Stdlib_Dict.set(d, Stdlib_Int.toString(x), x * 10)
-        d
-      }, dict{"x": 1, "y": 2, "z": 3})
+      let dict_result = WithDict.fold_map(
+        x => Stdlib_Dict.fromArray([("shared", x), (Stdlib_Int.toString(x), x * 10)]),
+        dict{"x": 1, "y": 2, "z": 3},
+      )
       to_be(
         (Some(4), None, Some(1), Some(10), Some(20), Some(30)),
         expect((

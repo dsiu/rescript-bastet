@@ -312,15 +312,16 @@ describe("Semantic audit regressions", () => {
   })
 
   describe("Verify Bounded Lattice", () => {
+    module CanonicalBool = {
+      type t = int
+      let bottom = 0
+      let top = 1
+      let join = (a, b) => a != 0 || b != 0 ? 1 : 0
+      let meet = (a, b) => a != 0 && b != 0 ? 1 : 0
+      let eq = (a, b) => (a != 0) == (b != 0)
+    }
+
     it("uses supplied equality for bounded join and meet identity", () => {
-      module CanonicalBool = {
-        type t = int
-        let bottom = 0
-        let top = 1
-        let join = (a, b) => a != 0 || b != 0 ? 1 : 0
-        let meet = (a, b) => a != 0 && b != 0 ? 1 : 0
-        let eq = (a, b) => (a != 0) == (b != 0)
-      }
       module Bad = {
         include CanonicalBool
         let join = (_, _) => bottom
@@ -338,14 +339,6 @@ describe("Semantic audit regressions", () => {
     })
 
     it("should use instance equality for noncanonical lattice elements", () => {
-      module CanonicalBool = {
-        type t = int
-        let bottom = 0
-        let top = 1
-        let join = (a, b) => a != 0 || b != 0 ? 1 : 0
-        let meet = (a, b) => a != 0 && b != 0 ? 1 : 0
-        let eq = (a, b) => (a != 0) == (b != 0)
-      }
       module V = Verify.Compare.Bounded_Lattice(CanonicalBool, CanonicalBool)
       to_be(true, expect(V.absorption(2, 0)), ...)
     })

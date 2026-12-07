@@ -56,9 +56,9 @@ describe("PPX_Let", () => {
     let subscriptions = []
     let results = []
     let (source, resolve) = controlled("source", subscriptions)
-    map(source, ~f=x => x * 2)(x => Stdlib_Array.push(results, x)->ignore)
+    map(source, ~f=x => x * 2)(x => Stdlib_Array.push(results, x))
     resolve(7)
-    Open_on_rhs.return(9)(x => Stdlib_Array.push(results, x)->ignore)
+    Open_on_rhs.return(9)(x => Stdlib_Array.push(results, x))
     to_be((["source"], [14, 9]), expect((subscriptions, results)), ...)
   })
 
@@ -67,7 +67,7 @@ describe("PPX_Let", () => {
     let results = []
     let (left, resolve_left) = controlled("left", subscriptions)
     let (right, resolve_right) = controlled("right", subscriptions)
-    bind_both(left, right)(value => Stdlib_Array.push(results, value)->ignore)
+    bind_both(left, right)(value => Stdlib_Array.push(results, value))
     let before = Stdlib_Array.copy(subscriptions)
     resolve_left(7)
     let before_right = Stdlib_Array.copy(results)
@@ -85,7 +85,7 @@ describe("PPX_Let", () => {
       let results = []
       let (left, resolve_left) = controlled("left", subscriptions)
       let (right, resolve_right) = controlled("right", subscriptions)
-      PPXLet.Let_syntax.both(left, right)(value => Stdlib_Array.push(results, value)->ignore)
+      PPXLet.Let_syntax.both(left, right)(value => Stdlib_Array.push(results, value))
       let before = Stdlib_Array.copy(subscriptions)
       let (first, second) = right_first
         ? (() => resolve_right("done"), () => resolve_left(7))
