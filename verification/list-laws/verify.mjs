@@ -66,9 +66,9 @@ const syncChecks = [
     pattern: /let alt = Stdlib_List\.concat;[\s\S]*?empty: \/\* \[\] \*\/0/,
   },
   {
-    name: "Model sync (List.Foldable.fold_right uses Stdlib_List.toArray and descending tail loop)",
+    name: "Model sync (List.Foldable.fold_right uses Stdlib_List.toArray and Stdlib_Array.reduceRight)",
     pattern:
-      /function fold_right\(f, init, xs\) \{\s*let arr = Stdlib_List\.toArray\(xs\);\s*let _i = arr\.length - 1 \| 0;\s*let _acc = init;\s*while \(true\) \{\s*let acc = _acc;\s*let i = _i;\s*if \(i < 0\) \{\s*return acc;\s*\}\s*_acc = f\(arr\[i\], acc\);\s*_i = i - 1 \| 0;\s*continue;\s*\};?\s*\}/,
+      /function fold_right\(f, init, xs\) \{\s*return Stdlib_Array\.reduceRight\(Stdlib_List\.toArray\(xs\), init, \(acc, x\) => f\(x, acc\)\);\s*\}/,
   },
   {
     name: "Model sync (List.Foldable.Fold_Map_Plus delegates to Default.Fold_Map_Plus.fold_map_default_right)",

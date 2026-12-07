@@ -48,9 +48,9 @@ const syncChecks = [
     pattern: /function append\(a, b\) \{\s*return new Date\(a\.getTime\(\) \+ b\.getTime\(\)\);\s*\}/,
   },
   {
-    name: "Model sync (Date.Ord.compare orders NaN as greatest and equal to itself)",
+    name: "Model sync (Date.Ord.compare orders NaN as greatest and delegates finite timestamps to Float.Ord.compare)",
     pattern:
-      /function compare\(a, b\) \{[\s\S]*?Number\.isNaN\(left\)[\s\S]*?Number\.isNaN\(right\)[\s\S]*?return "equal_to";[\s\S]*?return "greater_than";[\s\S]*?return "less_than";[\s\S]*?Bastet_Interface\.unsafe_compare\(left, right\);/,
+      /function compare\(a, b\) \{[\s\S]*?Number\.isNaN\(left\)[\s\S]*?Number\.isNaN\(right\)[\s\S]*?return "equal_to";[\s\S]*?return "greater_than";[\s\S]*?return "less_than";[\s\S]*?Bastet_Float\.Ord\.compare\(left, right\);/,
   },
   {
     name: "Model sync (Date.Monoid.empty is new Date(0.0))",

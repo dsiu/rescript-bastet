@@ -123,15 +123,16 @@ describe("Array flattening", () => {
       | _ => [Some(9)]
       }
     )
+    let value_at = i => Stdlib_Array.get(actual, i)->Stdlib.Option.flatMap(x => x)
     to_be(
       (65538, ["0", "1", "65535", "65537"], Some(5), None, Some(7), Some(9)),
       expect((
         Stdlib_Array.length(actual),
         own_keys(actual),
-        Stdlib_Array.getUnsafe(actual, 0),
-        Stdlib_Array.getUnsafe(actual, 1),
-        Stdlib_Array.getUnsafe(actual, 65535),
-        Stdlib_Array.getUnsafe(actual, 65537),
+        value_at(0),
+        value_at(1),
+        value_at(65535),
+        value_at(65537),
       )),
       ...
     )
@@ -192,6 +193,27 @@ describe("Array flattening", () => {
       expect((calls, own_keys(actual), Stdlib_Array.length(actual), actual)),
       ...
     )
+  })
+
+  it("shares batched flat_map across custom ArrayF.Make subclasses", () => {
+    module CustomArray = ArrayF.Make({
+      let length = Stdlib_Array.length
+      let make = (length, init) => Stdlib_Array.make(~length, init)
+      let append = Stdlib_Array.concat
+      let map = (fn, array) => Stdlib_Array.map(array, fn)
+      let mapi = (fn, array) => Stdlib_Array.mapWithIndex(array, fn)
+      let fold_left = (fn, init, xs) => Stdlib_Array.reduce(xs, init, fn)
+      let every = (predicate, array) => Stdlib_Array.every(array, predicate)
+      let slice = (~start, ~end_, array) => Stdlib_Array.slice(array, ~start, ~end=end_)
+    })
+    let inputs = Stdlib_Array.fromInitializer(~length=2049, i => i)
+    let reused = [0]
+    let actual = CustomArray.Monad.flat_map(inputs, i => {
+      Stdlib_Array.set(reused, 0, i)
+      reused
+    })
+    let applied = CustomArray.Apply.apply([x => x + 1, x => x * 10], [2, 3])
+    to_be((inputs, [3, 4, 20, 30]), expect((actual, applied)), ...)
   })
 })
 
@@ -295,7 +317,7 @@ describe("Array.traverse", () => {
     let result = WithList.sequence([list{1, 2}, list{10, 20}, list{100}])
     let branches = Stdlib_List.toArray(result)
     let snapshot = Stdlib_Array.map(branches, Stdlib_Array.copy)
-    Stdlib_Array.setUnsafe(Stdlib_Array.getUnsafe(branches, 0), 2, 999)
+    Stdlib_Array.get(branches, 0)->Stdlib.Option.forEach(branch => Stdlib_Array.set(branch, 2, 999))
     to_be(
       (
         [[1, 10, 100], [1, 20, 100], [2, 10, 100], [2, 20, 100]],

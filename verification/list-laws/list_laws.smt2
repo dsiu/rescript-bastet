@@ -5,7 +5,7 @@
 ; Proves:
 ;   1. List.Alt / List.Plus (concat associativity + empty list identity) for UNBOUNDED lists
 ;   2. List.Eq (length + elementwise equality is an equivalence relation) for UNBOUNDED lists
-;   3. List.Foldable fold_left vs fold_right (via toArray + descending index loop) order & duality
+;   3. List.Foldable fold_left vs fold_right (via toArray + Array.reduceRight) order & duality
 ;   4. List.Traversable.traverse via reduceReverse preserves left-to-right order (length 0..3)
 ;   5. List.Foldable.Fold_Map_Plus (fold_map_default_right == fold_map_default_left) over List.Plus & Option.Plus
 
@@ -48,8 +48,8 @@
 ; CHECK 3: List.Foldable fold_left vs fold_right non-commutative semantics (len 3)
 ;   fold_left  f init [a, b, c] = f(f(f(init, a), b), c)
 ;   fold_right g init [a, b, c] = g(a, g(b, g(c, init)))
-;   Compiled fold_right converts xs to arr = [a, b, c] via List.toArray and loops
-;   i = 2, 1, 0 with acc := g(arr[i], acc):
+;   Compiled fold_right converts xs to arr = [a, b, c] via List.toArray and folds
+;   right-to-left with Array.reduceRight via (acc, x) => g(x, acc):
 ;     acc0 = init, acc1 = g(c, init), acc2 = g(b, acc1), acc3 = g(a, acc2)
 ; ---------------------------------------------------------------------------
 (echo "CHECK_3_FOLDABLE_ORDER")
