@@ -49,9 +49,9 @@ const syncChecks = [
       /function eq\(a, b\)\s*\{\s*if \(a === b\) \{\s*return true;\s*\} else if \(Number\.isNaN\(a\)\) \{\s*return Number\.isNaN\(b\);\s*\} else \{\s*return false;\s*\}\s*\}\s*let Eq = \{\s*eq:\s*eq\s*\};/,
   },
   {
-    name: "Model sync (Ord.compare delegates to Primitive_float.compare with NaN least)",
+    name: "Model sync (Ord.compare delegates to Primitive_float.compare with Stdlib_Ordering.isLess/isGreater)",
     pattern:
-      /function compare\(a, b\)\s*\{\s*let x = Primitive_float\.compare\(a, b\);\s*if \(x < 0\.0\) \{\s*return "less_than";\s*\} else if \(x > 0\.0\) \{\s*return "greater_than";\s*\} else \{\s*return "equal_to";\s*\}\s*\}\s*let Ord = \{\s*eq:\s*eq,\s*compare:\s*compare\s*\};/,
+      /function compare\(a, b\)\s*\{\s*let ord = Primitive_float\.compare\(a, b\);\s*if \(Stdlib_Ordering\.isLess\(ord\)\) \{\s*return "less_than";\s*\} else if \(Stdlib_Ordering\.isGreater\(ord\)\) \{\s*return "greater_than";\s*\} else \{\s*return "equal_to";\s*\}\s*\}\s*let Ord = \{\s*eq:\s*eq,\s*compare:\s*compare\s*\};/,
   },
   {
     name: "Model sync (Bounded top/bottom are Number.MAX_VALUE / -Number.MAX_VALUE)",

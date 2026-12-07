@@ -133,8 +133,8 @@ module Ord: ORD with type t = float = {
 
   let compare = (a, b) =>
     switch Float.compare(a, b) {
-    | x if x < 0.0 => #less_than
-    | x if x > 0.0 => #greater_than
+    | ord if Stdlib.Ordering.isLess(ord) => #less_than
+    | ord if Stdlib.Ordering.isGreater(ord) => #greater_than
     | _ => #equal_to
     }
 }
