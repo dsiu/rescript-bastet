@@ -143,6 +143,22 @@ ReScript does not enforce this. `Array.Eq` and `Array.Ord` compare equal-length
 arrays directly and stop at the first mismatch. Do not rely on them to snapshot
 either array or run every JavaScript getter or comparator call.
 
+### `Functions.Foldable.Monoid.intercalate_map`
+
+`Bastet.Functions.Foldable(F).Monoid(M)` exposes
+`intercalate_map(~separator, f, xs)` next to `intercalate(~separator, xs)`. It
+fuses mapping `f` and inserting `separator` into one left fold over `F`, so
+callers such as `Bastet.Array.Show` and `Bastet.List.Show` avoid allocating an
+intermediate mapped collection.
+
+This combinator lives at the intersection of `Foldable` and `Monoid` (not on
+`Monoid` alone), mirroring `Semigroup.surround_map` and `Semigroup.surround` in
+the same module and matching standard FP libraries: PureScript
+`Data.Foldable.intercalate` and `Data.Semigroup.Foldable.intercalateMap`,
+Haskell `Data.List.intercalate` and `intercalateMap` (in `text-builder` and
+`semigroupoids`), Scala Cats `Foldable.intercalate`, and `fp-ts`
+`Foldable.intercalate`.
+
 ### Promise application
 
 `Bastet.Promise.Apply.apply` observes both input promises immediately. It
