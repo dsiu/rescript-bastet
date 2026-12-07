@@ -7,7 +7,7 @@ describe("Quickcheck adapter", () => {
   let a = Q.arbitrary_int
   let counts = [0, 0, 0, 0]
   let record = index => {
-    counts[index] = Array.getUnsafe(counts, index) + 1
+    counts[index] = counts->Array.get(index)->Option.getOr(0) + 1
     true
   }
   Q.property(~count=1, ~name="runs a unary property", a, _ => record(0))()

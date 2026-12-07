@@ -123,15 +123,16 @@ describe("Array flattening", () => {
       | _ => [Some(9)]
       }
     )
+    let value_at = i => Stdlib_Array.get(actual, i)->Stdlib.Option.flatMap(x => x)
     to_be(
       (65538, ["0", "1", "65535", "65537"], Some(5), None, Some(7), Some(9)),
       expect((
         Stdlib_Array.length(actual),
         own_keys(actual),
-        Stdlib_Array.getUnsafe(actual, 0),
-        Stdlib_Array.getUnsafe(actual, 1),
-        Stdlib_Array.getUnsafe(actual, 65535),
-        Stdlib_Array.getUnsafe(actual, 65537),
+        value_at(0),
+        value_at(1),
+        value_at(65535),
+        value_at(65537),
       )),
       ...
     )
@@ -316,7 +317,7 @@ describe("Array.traverse", () => {
     let result = WithList.sequence([list{1, 2}, list{10, 20}, list{100}])
     let branches = Stdlib_List.toArray(result)
     let snapshot = Stdlib_Array.map(branches, Stdlib_Array.copy)
-    Stdlib_Array.setUnsafe(Stdlib_Array.getUnsafe(branches, 0), 2, 999)
+    Stdlib_Array.get(branches, 0)->Stdlib.Option.forEach(branch => Stdlib_Array.set(branch, 2, 999))
     to_be(
       (
         [[1, 10, 100], [1, 20, 100], [2, 10, 100], [2, 20, 100]],

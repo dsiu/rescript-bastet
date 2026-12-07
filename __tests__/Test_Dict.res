@@ -17,6 +17,9 @@ let id = Function.Category.id
 
 let \"<." = Function.Infix.\"<."
 
+let has_own_proto: dict<'a> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
+let has_leaked: dict<'a> => bool = %raw(`d => "leaked" in d`)
+
 describe("Dict", () => {
   it("folds own values in key order and preserves the empty identities", () => {
     module F = Dict.Foldable
@@ -43,8 +46,6 @@ describe("Dict", () => {
     let target: dict<dict<int>> = Stdlib_Dict.make()
     let payload = dict{"leaked": 1}
     let output = Dict.insert("__proto__", payload, target)
-    let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
-    let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
     to_be(
       (true, true, false, Some(1)),
       expect((
@@ -107,8 +108,6 @@ describe("Dict", () => {
     it("should preserve __proto__ as an own key without mutating the prototype", () => {
       let input: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":1},"a":{"x":2}}')`)
       let output = Dict.Functor.map(id, input)
-      let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
-      let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
       to_be(
         (["__proto__", "a"], true, false),
         expect((Stdlib_Dict.keysToArray(output), has_own_proto(output), has_leaked(output))),
@@ -235,8 +234,6 @@ describe("Dict", () => {
       let left: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":1},"a":{"x":2}}')`)
       let right: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":9},"b":{"y":3}}')`)
       let merged = Dict.Alt.alt(left, right)
-      let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
-      let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
       to_be(
         (true, false, Some(1), ["__proto__", "b", "a"]),
         expect((
@@ -353,8 +350,6 @@ describe("Dict", () => {
     })
     it("should preserve __proto__ as an own key without mutating the prototype", () => {
       let input: dict<dict<int>> = %raw(`JSON.parse('{"__proto__":{"leaked":1},"a":{"x":2}}')`)
-      let has_own_proto: dict<dict<int>> => bool = %raw(`d => Object.prototype.hasOwnProperty.call(d, "__proto__")`)
-      let has_leaked: dict<dict<int>> => bool = %raw(`d => "leaked" in d`)
       let result = switch T.traverse(v => Some(v), input) {
       | Some(output) =>
         Some((Stdlib_Dict.keysToArray(output), has_own_proto(output), has_leaked(output)))
