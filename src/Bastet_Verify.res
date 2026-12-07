@@ -103,34 +103,22 @@ module Compare = {
   }
 
   module Group = (G: GROUP, E: EQ with type t = G.t) => {
-    module I = Infix.Magma(G)
+    include Semigroup(G, E)
 
     @ocaml.doc(" via {!Interface.MONOID} ")
     let invertibility: G.t => bool = a => {
       open I
       E.eq(\"<:>"(G.inverse(a), a), G.empty) && E.eq(\"<:>"(a, G.inverse(a)), G.empty)
     }
-
-    @ocaml.doc(" via {!Interface.LOOP} ")
-    let associativity: (G.t, G.t, G.t) => bool = (a, b, c) => {
-      open I
-      E.eq(\"<:>"(\"<:>"(a, b), c), \"<:>"(a, \"<:>"(b, c)))
-    }
   }
 
   module Group_Any = (G: GROUP_ANY, E: EQ1 with type t<'a> = G.t<'a>) => {
-    module I = Infix.Magma_Any(G)
+    include Semigroup_Any(G, E)
 
     @ocaml.doc(" via {!Interface.MONOID} ")
     let invertibility: G.t<'a> => bool = a => {
       open I
       E.eq(\"<:>"(G.inverse(a), a), G.empty) && E.eq(\"<:>"(a, G.inverse(a)), G.empty)
-    }
-
-    @ocaml.doc(" via {!Interface.LOOP} ")
-    let associativity: (G.t<'a>, G.t<'a>, G.t<'a>) => bool = (a, b, c) => {
-      open I
-      E.eq(\"<:>"(\"<:>"(a, b), c), \"<:>"(a, \"<:>"(b, c)))
     }
   }
 
@@ -368,8 +356,7 @@ module Compare = {
   }
 
   module Bounded_Lattice = (L: BOUNDED_LATTICE, E: EQ with type t = L.t) => {
-    let absorption: (L.t, L.t) => bool = (a, b) =>
-      E.eq(L.meet(a, L.join(a, b)), a) && E.eq(L.join(a, L.meet(a, b)), a)
+    include Lattice(L, E)
   }
 
   module Distributive_Lattice = (L: DISTRIBUTIVE_LATTICE, E: EQ with type t = L.t) => {
@@ -381,8 +368,7 @@ module Compare = {
     L: BOUNDED_DISTRIBUTIVE_LATTICE,
     E: EQ with type t = L.t,
   ) => {
-    let distributivity: (L.t, L.t, L.t) => bool = (a, b, c) =>
-      E.eq(L.meet(a, L.join(b, c)), L.join(L.meet(a, b), L.meet(a, c)))
+    include Distributive_Lattice(L, E)
   }
 
   module Heyting_Algebra = (H: HEYTING_ALGEBRA, E: EQ with type t = H.t) => {
@@ -473,9 +459,7 @@ module Compare = {
 
     let remainder: (R.t, R.t) => bool = (a, b) => {
       open I
-      if E.eq(b, R.zero) {
-        true
-      } else {
+      E.eq(b, R.zero) || {
         let q = \"|/|"(a, b)
         let r = \"|%|"(a, b)
         E.eq(a, \"|+|"(\"|*|"(q, b), r)) && (E.eq(r, R.zero) || R.degree(r) < R.degree(b))
