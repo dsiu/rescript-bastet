@@ -13,6 +13,7 @@
     "watch": "rescript watch",
     "mocha": "mocha",
     "test": "node --stack-size=2000 ./node_modules/mocha/bin/_mocha __tests__/Test_*.res.mjs",
+    "verify": "sh -c 'for f in verification/*/verify.mjs; do echo \"=== $f ===\" && node \"$f\" || exit 1; done'",
     "coverage": "c8 node --stack-size=2000 ./node_modules/mocha/bin/_mocha __tests__/Test_*.res.mjs",
     "watch-test": "mocha -w __tests__/Test_*.res.mjs"
   },
