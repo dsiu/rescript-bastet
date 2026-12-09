@@ -26,3 +26,21 @@ jobs:
     - run: yarn install
     - run: yarn build
     - run: yarn test
+
+  verify:
+    name: Formal Verification
+    runs-on: ubuntu-latest
+
+    steps:
+    - run: corepack enable
+    - uses: actions/checkout@v6
+    - name: Use Node.js 24.x
+      uses: actions/setup-node@v6
+      with:
+        node-version: 24.x
+        cache: 'yarn'
+    - name: Install Z3
+      run: sudo apt-get update && sudo apt-get install -y z3 && z3 --version
+    - run: yarn install
+    - run: yarn build
+    - run: yarn verify
